@@ -70,7 +70,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
         {/* the Divinity Comics network strip (served by IndieCrowdfund):
             the loader fills this div with a self-sizing iframe; marketing
             pages only — the /app studio has its own layout */}
-        <div className="netStrip" data-icf-network data-layout="strip" data-theme="light"
+        <div className="netStrip" data-icf-network data-layout="strip" data-theme="dark"
           data-exclude="lettermycomic" data-from="lettermycomic" />
         <Script src="https://indiecrowdfund.com/embed/network.js" strategy="lazyOnload" />
         <div className="legal">
