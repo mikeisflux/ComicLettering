@@ -267,6 +267,7 @@
   margin-top: auto; background: var(--navy); color: #93a1b3;
   padding: 34px 5vw; font-size: 14px;
 }
+.mktFooter .netStrip { max-width: 1120px; margin: 28px auto 6px; min-height: 0; }
 .mktFooter .cols { display: flex; flex-wrap: wrap; gap: 40px; max-width: 1120px; margin: 0 auto; }
 .mktFooter a { color: #cdd6e2; display: block; margin-bottom: 6px; }
 .mktFooter .foot-brand { font-family: "Bangers", cursive; font-size: 22px; color: #fff; }

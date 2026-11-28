@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Script from "next/script";
 import { preload } from "react-dom";
 import "../marketing.css";
 import { getSessionUser } from "@/lib/auth";
@@ -66,6 +67,12 @@ export default async function MarketingLayout({ children }: { children: React.Re
             <Link href="/app">Open the studio</Link>
           </div>
         </div>
+        {/* the Divinity Comics network strip (served by IndieCrowdfund):
+            the loader fills this div with a self-sizing iframe; marketing
+            pages only — the /app studio has its own layout */}
+        <div className="netStrip" data-icf-network data-layout="strip" data-theme="light"
+          data-exclude="lettermycomic" data-from="lettermycomic" />
+        <Script src="https://indiecrowdfund.com/embed/network.js" strategy="lazyOnload" />
         <div className="legal">
           © {new Date().getFullYear()} LetterMyComic. All rights reserved.
           {" · "}<Link href="/privacy">Privacy Policy</Link>
