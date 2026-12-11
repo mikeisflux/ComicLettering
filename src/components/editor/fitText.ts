@@ -102,6 +102,46 @@ function planOvalWrap(el: BalloonEl): number | null {
   return bestW;
 }
 
+/* distance from the balloon's centre to its (elliptical) edge along `dir` */
+function edgeDist(w: number, h: number, dir: number[]): number {
+  const rx = w / 2, ry = h / 2;
+  const d = Math.hypot(dir[0] / rx, dir[1] / ry);
+  return d > 0 ? 1 / d : Math.min(rx, ry);
+}
+
+/* The tail is stored as an offset from the centre, so a balloon that
+   shrinks to its words would keep its tip where the big balloon left it —
+   a tail three balloons long after a script import. On a resize the tail's
+   reach past the body scales with the balloon (shrinking it when the
+   balloon shrinks, never letting it be swallowed when it grows); on a
+   second Fit of an already-fitted balloon the reach is reset to the
+   default (tip three-quarters of the height past the body) in whatever
+   direction the tail points, bend and tilt cleared — Ctrl+\ twice after
+   an import leaves every balloon snug with a sensible tail. */
+function fitTail(el: BalloonEl, oldW: number, oldH: number, resized: boolean) {
+  const tail = el.tail;
+  if (!tail || el.attachTo) return false;      // joined bubbles aim at their partner
+  const L = Math.hypot(tail.dx, tail.dy);
+  if (!(L > 1)) return false;
+  const dir = [tail.dx / L, tail.dy / L];
+  const edgeNew = edgeDist(el.w, el.h, dir);
+  let over: number;
+  if (resized) {
+    const edgeOld = edgeDist(oldW, oldH, dir);
+    const overOld = Math.max(0, L - edgeOld);
+    const ratio = Math.min(el.w / oldW, el.h / oldH);
+    over = ratio < 1 ? overOld * ratio : Math.max(L - edgeNew, el.h * 0.3);
+  } else {
+    over = el.h * 0.75;
+  }
+  const next = Math.round(edgeNew + over);
+  const dx = Math.round(dir[0] * next), dy = Math.round(dir[1] * next);
+  const changed = dx !== tail.dx || dy !== tail.dy || (!resized && (tail.bx != null || tail.tx != null));
+  tail.dx = dx; tail.dy = dy;
+  if (!resized) { delete tail.bx; delete tail.by; delete tail.tx; delete tail.ty; delete tail.ax; delete tail.ay; }
+  return changed;
+}
+
 /* Fit to text (Ctrl+\) — every SELECTED balloon and text box, each measured
    and sized individually, so Ctrl+A then Ctrl+\ fits the whole page in one
    stroke. BALLOONS use shape logic only: the text re-wraps to whatever line
@@ -111,13 +151,18 @@ function planOvalWrap(el: BalloonEl): number | null {
 export function fitBalloonToText(ed: EditorCtx) {
   const { page, selIds, setStatus, commit } = ed;
   if (!page) return;
-  const targets = page.els.filter((x): x is BalloonEl | TextEl =>
-    selIds.includes(x.id) && (x.type === "balloon" || x.type === "text"));
-  if (!targets.length) { setStatus("Select a balloon or text box to fit (Ctrl+A grabs the whole page)."); return; }
-  let fitted = 0, locked = 0, empty = 0;
+  const lettering = page.els.filter((x): x is BalloonEl | TextEl => x.type === "balloon" || x.type === "text");
+  let targets = lettering.filter((x) => selIds.includes(x.id));
+  /* nothing picked: the whole page, so Ctrl+\ straight after a script
+     import tidies every balloon without a Ctrl+A first */
+  const whole = !targets.length;
+  if (whole) targets = lettering.filter((x) => !x.hidden);
+  if (!targets.length) { setStatus("There are no balloons or text boxes on this page to fit."); return; }
+  let fitted = 0, locked = 0, empty = 0, tails = 0, tailsReset = 0;
   for (const el of targets) {
     if (el.locked) { locked++; continue; }
     if (!el.text.trim()) { empty++; continue; }
+    const oldW = el.w, oldH = el.h;
     const ts = el.ts;
     /* a "text box" is a TextEl OR a tailless box balloon (caption, rounded,
        cosmic, emitter) — those read as prose, so they take the sentence
@@ -170,13 +215,16 @@ export function fitBalloonToText(ed: EditorCtx) {
     el.w = newW; el.h = newH;
     el.x = Math.round(cx - newW / 2);
     el.y = Math.round(cy - newH / 2);
+    const resized = Math.abs(newW - oldW) >= 2 || Math.abs(newH - oldH) >= 2;
+    if (el.type === "balloon" && fitTail(el, oldW, oldH, resized)) { if (resized) tails++; else tailsReset++; }
     fitted++;
   }
   if (fitted) {
     commit();
-    setStatus(fitted === 1
-      ? "Fitted to its lettering."
-      : `Fitted ${fitted} balloons & text boxes to their lettering${locked ? ` (${locked} locked skipped)` : ""}.`);
+    const n = fitted === 1 ? "" : `${fitted} `;
+    const what = fitted === 1 ? "Fitted to its lettering" : `Fitted ${n}balloons & text boxes${whole ? " on this page" : ""} to their lettering`;
+    const tailNote = tailsReset ? ` — ${tailsReset} tail${tailsReset === 1 ? "" : "s"} reset to the default length` : tails ? ` — press Ctrl+\\ again to reset the tails to the default length` : "";
+    setStatus(`${what}${locked ? ` (${locked} locked skipped)` : ""}${tailNote}.`);
   } else if (locked) setStatus("Those items are locked — unlock them to resize.");
   else if (empty) setStatus("Type some text first, then fit to it.");
 }

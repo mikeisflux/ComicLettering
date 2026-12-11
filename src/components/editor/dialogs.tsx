@@ -852,7 +852,7 @@ const SHORTCUTS: { group: string; rows: [string[], string][] }[] = [
     [["Ctrl", "F"], "Find & replace"],
     [["Ctrl", "L"], "Lock"], [["Ctrl", "Shift", "L"], "Unlock"],
     [["Ctrl", "["], "Centre across"], [["Ctrl", "]"], "Centre down"],
-    [["Ctrl", "\\"], "Fit balloons & text to their text"],
+    [["Ctrl", "\\"], "Fit balloons & text to their text (nothing selected = the whole page)"],
     [["Ctrl", "Shift", "["], "Send to back"], [["Ctrl", "Shift", "]"], "Bring to front"],
     [["Ctrl", "Shift", "G"], "Gather everything touching the bleed line to the page centre"],
   ]},
