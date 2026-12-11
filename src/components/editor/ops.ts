@@ -407,6 +407,9 @@ export function pasteStyle(ed: EditorCtx) {
   ed.mutateText((x) => {
     const { fill, stroke, strokeW, ...ts } = clip;
     x.ts = { ...x.ts, ...ts };
+    /* the crossbar-I rule is a dialogue convention: pasting a balloon's
+       style onto lettering/SFX must not cross its I's */
+    if (x.type === "text") { delete x.ts.crossbarI; delete x.ts.crossbarAll; }
     if (x.type === "balloon") {
       if (fill) x.fill = JSON.parse(JSON.stringify(fill));
       if (stroke !== undefined) x.stroke = stroke;
