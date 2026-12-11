@@ -64,7 +64,8 @@ const num = (s: string | undefined): number | null => {
 };
 
 const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|thirty|forty";
-const pageRx = new RegExp(`^PA?GE?S?\\.?\\s*#?\\s*(\\d+|${NUMBER_WORDS})\\b`, "i");
+/* "PAGE 3", "Page 1, Panel 2" (page and panel on one line), "PAGE ONE" */
+const pageRx = new RegExp(`^PA?GE?S?\\.?\\s*#?\\s*(\\d+|${NUMBER_WORDS})\\b(?:[\\s,.:;\\-–—/]*(?:PANELS?|PNL|FRAME)\\.?\\s*#?\\s*(\\d+[A-Za-z]?|${NUMBER_WORDS})\\b)?`, "i");
 /* a panel header carries a number, or stands alone / ends in a colon —
    "Frame it and hang it." mid-dialogue is not a panel break */
 const panelRx = new RegExp(`^(?:(?:INSET|INSERT|SUB|MAIN|SMALL|LARGE|BIG|WIDE|TALL|SPLASH)[ -]+)?(?:PANELS?|PNL|FRAME)\\.?\\s*#?\\s*(?:(\\d+[A-Za-z]?|[A-Z]|${NUMBER_WORDS})\\b|(?=[:\\-—(]|$))`, "i");
@@ -94,6 +95,10 @@ const SFX_SPEAKER = /^(SFX|S\.?F\.?X\.?|SOUND(?: ?FX| EFFECTS?)?|FX|EFX|SND|ONOM
    artist script is mostly these */
 const DESCRIPTION_SPEAKER = /^(SHOT|SHOTS|LIGHTING|LIGHT|SKY|LANDSCAPE|ENVIRONMENT|ENV|VIEW|HANDS|LAYOUT|LAYOUTS|ACTION|DESCRIPTION|DESC|SETTING|CAMERA|ANGLE|BACKGROUND|FOREGROUND|BG|FG|NOTE|NOTES|ART|ART NOTE|ART NOTES|ARTIST NOTE|ARTIST NOTES|ARTIST|COLOR|COLORS|COLOUR|COLOURS|COLOR NOTE|COLOR NOTES|COLOR TRANSITION|MOOD|TONE|EXPRESSION|EXPRESSIONS|COSTUME|COSTUMES|WARDROBE|PROPS|PROP|DETAILS|DETAIL|CHARACTERS|CHARACTER|COMPOSITION|KEY ELEMENT|KEY ELEMENTS|VISUAL MOTIF|VISUAL|VISUALS|FOCUS|BEAT|EMOTION|EFFECT|EFFECTS|VFX|REFERENCE|REFERENCES|REF|STAGING|BLOCKING|POSE|POSES|WEATHER|PLACE|TRANSITION|PANEL DESCRIPTION|PANEL DESC|SCENE|MUSIC|SOUND DESIGN|CONTINUITY|INSET|PAGE NOTE|PAGE NOTES|DIALOGUE NOTE|LETTERING NOTE|LETTERING NOTES|LETTERER NOTE|LETTERER|EDITOR|EDITOR NOTE|WRITER NOTE)$/;
 /* in-art writing — a poster, a sign, a chyron — is drawn, not lettered */
+/* a "label:" that is really a camera direction or a note — "Wide shot:",
+   "Over the shoulder shot from the Cloaked Figure's POV:", "Full width
+   explosion panel:", "Note to Artist:" */
+const DESCRIPTION_WORDS = /\b(SHOT|SHOTS|POV|PULL ?BACK|ANGLE|CLOSE[- ]?UP|CLOSEUP|OVERHEAD|ESTABLISHING|SPLASH|INSET|NOTE|NOTES|ARTIST|COLORIST|COLOURIST|LETTERER|EDITOR|PANEL|PANELS|CAMERA|TRANSITION|FLASHBACK|CUT TO)\b/;
 const IN_ART_SPEAKER = /\b(POSTER|SIGN|SIGNAGE|SCREEN|CHYRON|MONITOR|BANNER|GRAFFITI|LABEL|PLAQUE|HEADLINE|NEWSPAPER|TATTOO|LOGO)\b.*\bTEXT$|^(CHYRON|POSTER|SIGN|BANNER|GRAFFITI|PLAQUE|HEADLINE)$/;
 /* a caption BLOCK header: the boxes follow, one labelled line each */
 const CAPTION_BLOCK = /^(TEXT ?BOXES?|CAPTION ?BOXES?|CAPTIONS|BOXES|NARRATION ?BOXES?|NARRATIVE ?BOXES?)\b(?:\s*\([^)]*\))?[^:“”"]*(?::\s*(.*))?$/i;
@@ -138,8 +143,8 @@ function looksLikeSfx(line: string): boolean {
 function resolveKind(speaker: string, cue: string, text: string): { kind: ScriptKind; link: boolean; off: boolean; text: string } {
   const c = cue.toLowerCase();
   let kind: ScriptKind = "speech";
-  let link = /\b(link(ed)?|cont'?d|continued|continuing|cont)\b/.test(c);
-  let off = /\b(off|o\.?p\.?|o\.?s\.?|off[- ]?panel|off[- ]?screen|from off)\b/.test(c);
+  let link = /\b(link(ed)?|cont'?d|continued|continuing|cont|secondary|second(ary)? balloon|tail(ed)? balloon|same balloon)\b/.test(c);
+  let off = /\b(off|o\.?p\.?|o\.?s\.?|o\/p|off[- ]?panel|off[- ]?screen|out of (panel|frame|shot|view)|from off)\b/.test(c);
   /* "[would this hit harder as a question?]" — an editor's note, not copy */
   let body = text.replace(/\s*\[[^\]]*(\]|$)/g, "").trim();
 
@@ -177,6 +182,16 @@ function cleanSpeaker(raw: string): string {
   return raw.replace(/^\d{1,3}[.)]?\s+/, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
+/* "Puppet's Narration:", "Puppet Thought Balloon:", "Frank Whisper:" — the
+   balloon kind written into the speaker label; split it off as a cue so
+   the name stays the name (and joins still work) */
+const SPEAKER_SUFFIX = /^(.+?)(?:[’'`]S|S)?\s+(THOUGHT BALLOONS?|THOUGHT BUBBLES?|THOUGHTS?|THINKING|WORD BALLOONS?|SPEECH BALLOONS?|BALLOONS?|BUBBLES?|WHISPER(?:S|ING)?|SHOUT(?:S|ING)?|YELL(?:S|ING)?|NARRATION|NARRATES|NARRATOR|NARRATING|CAPTIONS?|V\.?O\.?|VOICE ?OVER|VOICEOVER|OFF[- ]?PANEL|OFF|RADIO|PHONE|ELECTRONIC)$/;
+function splitSpeaker(speaker: string): { speaker: string; cue: string } {
+  const m = speaker.match(SPEAKER_SUFFIX);
+  if (!m || !m[1].trim()) return { speaker, cue: "" };
+  return { speaker: m[1].trim(), cue: m[2].toLowerCase() };
+}
+
 export function parseScript(src: string): ScriptItem[] {
   const items: ScriptItem[] = [];
   const lines = src.split(/\r?\n/).map((l) => l.replace(/\t/g, " ").trim());
@@ -186,6 +201,8 @@ export function parseScript(src: string): ScriptItem[] {
      "FREYA: tall, blonde…" above it is her description, not her line */
   const gated = lines.some((l) => DIALOGUE_HEADER.test(l) && !/:\s*\S/.test(l) || /^DIALOGUE\s*:/i.test(l));
   let inDialogue = false;
+  /* the line after a SCENE/INT/EXT header may be its slugline */
+  let afterScene = false;
   /* inside a TEXT BOXES block every labelled line is a caption */
   let inCaptions = false;
   /* screenplay-style state: a speaker line waiting for its dialogue */
@@ -197,8 +214,14 @@ export function parseScript(src: string): ScriptItem[] {
   const nextNonBlank = (i: number) => { for (let j = i + 1; j < lines.length; j++) if (lines[j]) return lines[j]; return ""; };
   const isHeader = (line: string) => pageRx.test(line) || panelRx.test(line) || barePanelRx.test(line) || isShotLine(line);
 
-  const push = (speaker: string, cue: string, rawText: string) => {
+  /* every character that has spoken with a "NAME:" so far — a later line
+     that starts with that name but forgot its colon is still their line */
+  const known = new Set<string>();
+  const push = (speaker0: string, cue0: string, rawText: string) => {
     if (NOTHING.test(rawText.trim())) { continuing = false; return; }
+    const split = splitSpeaker(speaker0);
+    const speaker = split.speaker, cue = split.cue ? (cue0 ? cue0 + " " + split.cue : split.cue) : cue0;
+    if (!SFX_SPEAKER.test(speaker) && !CAPTION_SPEAKER.test(speaker)) known.add(speaker);
     const r = resolveKind(speaker, cue, rawText.trim());
     if (!r.text || NOTHING.test(r.text)) { continuing = false; return; }
     /* "SFX: - THOOM - TAKTAKTAK - PING PING" — one effect each */
@@ -223,7 +246,9 @@ export function parseScript(src: string): ScriptItem[] {
     const pm = line.match(pageRx);
     if (pm) {
       const n = num(pm[1]); if (n != null) { page = n; panel = 1; seenPage = true; }
-      pending = null; continuing = false; inDialogue = false; inCaptions = false; continue;
+      /* "Page 1, Panel 3" carries the panel too */
+      const pn = num(pm[2]); if (pn != null) panel = pn;
+      pending = null; continuing = false; inDialogue = false; inCaptions = false; afterScene = false; continue;
     }
     const nm = line.match(panelRx);
     if (nm) {
@@ -232,7 +257,11 @@ export function parseScript(src: string): ScriptItem[] {
     }
     const bp = line.match(barePanelRx);
     if (bp) { panel = parseInt(bp[1], 10); pending = null; continuing = false; inDialogue = false; continue; }
-    if (isShotLine(line)) { pending = null; continuing = false; inDialogue = false; continue; }
+    if (isShotLine(line)) { pending = null; continuing = false; inDialogue = false; afterScene = true; continue; }
+    /* the slugline under a SCENE header — "REBECCA'S APARTMENT" — is a
+       place, not a character about to speak */
+    if (afterScene && line === line.toUpperCase() && !/[:“”"]/.test(line) && !looksLikeSfx(line)) { afterScene = false; pending = null; continuing = false; continue; }
+    afterScene = false;
     if (asideRx.test(line) && !pending) { continuing = false; continue; }
 
     /* DIALOGUE: — opens the balloon block ("DIALOGUE: None." closes it) */
@@ -267,7 +296,8 @@ export function parseScript(src: string): ScriptItem[] {
     const lm = line.match(lineRx);
     if (lm) {
       const sp = cleanSpeaker(lm[1]);
-      if (DESCRIPTION_SPEAKER.test(sp) || IN_ART_SPEAKER.test(sp)) { pending = null; continuing = false; continue; }
+      if (DESCRIPTION_SPEAKER.test(sp) || IN_ART_SPEAKER.test(sp)
+        || (DESCRIPTION_WORDS.test(sp) && !SPEAKER_SUFFIX.test(sp))) { pending = null; continuing = false; continue; }
       /* in a gated script the SFX: line closes the panel's balloon block —
          the character sheet that follows "SFX: None." is not dialogue */
       if (gated && SFX_SPEAKER.test(sp)) inDialogue = false;
@@ -310,6 +340,14 @@ export function parseScript(src: string): ScriptItem[] {
       continue;
     }
 
+    /* "Frank (Out of panel) AHHHH!" — a character who has spoken before,
+       with the colon forgotten */
+    const nc = line.match(/^([A-Za-z][A-Za-z’'` .\-]{0,30}?)\s*(?:\(([^)]*)\))?\s+(\S.*)$/);
+    if (nc && known.has(splitSpeaker(cleanSpeaker(nc[1])).speaker) && (nc[2] || /^[A-Z“"…]/.test(nc[3]))) {
+      push(cleanSpeaker(nc[1]), nc[2] || "", nc[3]);
+      continue;
+    }
+
     /* bare SFX line — KRAKOOM! */
     if (looksLikeSfx(line)) { push("SFX", "", line); continue; }
 
@@ -317,7 +355,12 @@ export function parseScript(src: string): ScriptItem[] {
     const sm = line.match(speakerLineRx);
     if (sm) {
       const nxt = nextNonBlank(i);
-      if (nxt && !isHeader(nxt) && !lineRx.test(nxt)) {
+      /* the words under a bare name are a LINE, not a paragraph of panel
+         description — a long passage, or one that opens like a camera
+         direction, means the caps line was a heading */
+      const looksLikeLine = nxt.length <= 320
+        && !/^(wide|close|medium|tight|two[- ]shot|over[- ]the[- ]shoulder|overhead|full|establishing|extreme|low angle|high angle|interior|exterior|we see|we are|we're|the (camera|panel|shot|scene)|int\.|ext\.)\b/i.test(nxt);
+      if (nxt && looksLikeLine && !isHeader(nxt) && !lineRx.test(nxt)) {
         pending = { speaker: cleanSpeaker(sm[1]), cue: sm[3] || "" };
         continue;
       }
@@ -327,7 +370,11 @@ export function parseScript(src: string): ScriptItem[] {
        dialogue); anything else is panel description — skipped */
     if (continuing && items.length) {
       const last = items[items.length - 1];
-      if (last.page === (seenPage ? page : 1) && last.panel === panel) { last.text += " " + line; continue; }
+      /* a wrapped line of the same speech, not the next paragraph of
+         panel description: short, and not opening like a camera direction */
+      const wrapped = line.length <= 200
+        && !/^(wide|close|medium|tight|two[- ]shot|over[- ]the[- ]shoulder|overhead|full|establishing|extreme|low angle|high angle|interior|exterior|we see|we are|we're|the (camera|panel|shot|scene)|cut to|int\.|ext\.|side view|reverse)\b/i.test(line);
+      if (wrapped && last.page === (seenPage ? page : 1) && last.panel === panel) { last.text += " " + line; continue; }
     }
     continuing = false;
   }
