@@ -81,7 +81,7 @@ The Styles panel applies whole colourways; right-click → Save Style captures a
 
 ## Text and display lettering
 
-Text boxes hold captions and credits; Lettering is display type for titles and sound effects. Both use the studio's 150+ comic fonts (Insert → Import Custom Font… adds your own), with per-word bold, italic and underline exactly as emphasis is done on the printed page. Dialogue follows comic grammar automatically, including the crossbar-I rule.
+Text boxes hold captions and credits; Lettering is display type for titles and sound effects. Both use the studio's 150+ comic fonts (Insert → Import Custom Font… adds your own), with per-word bold, italic and underline exactly as emphasis is done on the printed page. Dialogue follows comic grammar automatically, including the crossbar-I rule: with Crossbar “I” on, only the personal pronoun — I, I'm, I'll, I've — gets the crossbar, and IT, ICE and BIG keep the plain stroke (Blambot's Comic Book Grammar & Tradition); switch it to Every I for houses that cross them all.
 
 ### Warping
 

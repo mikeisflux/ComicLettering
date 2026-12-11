@@ -39,7 +39,18 @@ export function tsControls(ed: EditorCtx, el: BalloonEl | TextEl) {
       <Fld label="Size"><NumField min={8} max={800} value={ts.size}
         onLive={(n) => set({ size: n }, false)} onCommit={(n) => set({ size: n })} /></Fld>
       <Fld label="ALL CAPS"><input type="checkbox" checked={ts.caps} onChange={(e) => set({ caps: e.target.checked })} /></Fld>
-      <Fld label="Crossbar “I”"><input type="checkbox" checked={!!ts.crossbarI} onChange={(e) => set({ crossbarI: e.target.checked })} /></Fld>
+      <Fld label="Crossbar “I”">
+        <select value={!ts.crossbarI ? "off" : ts.crossbarAll ? "all" : "pronoun"}
+          title="The comic-book rule (Blambot): the crossbar I is the pronoun only — I, I'm, I'll — and IT, ICE, BIG keep the plain I. Choose Every I to cross them all."
+          onChange={(e) => {
+            const v = e.target.value;
+            set({ crossbarI: v !== "off", crossbarAll: v === "all" });
+          }}>
+          <option value="off">Off</option>
+          <option value="pronoun">Pronoun only (standard)</option>
+          <option value="all">Every I</option>
+        </select>
+      </Fld>
       <Fld label="Underline"><input type="checkbox" checked={!!ts.underline} onChange={(e) => set({ underline: e.target.checked })} /></Fld>
       <Fld label="Align">
         <select value={ts.align} onChange={(e) => set({ align: e.target.value as TextStyle["align"] })}>

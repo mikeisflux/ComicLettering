@@ -113,7 +113,7 @@ function drawRichText(
   const clusters: Cl[] = [];
   for (const run of runs) {
     const t0 = ts.caps ? run.t.toUpperCase() : run.t;
-    const t = ts.crossbarI ? applyCrossbarI(t0, ts.font) : t0;
+    const t = ts.crossbarI ? applyCrossbarI(t0, ts.font, ts.crossbarAll) : t0;
     for (const cl of (t.match(/\P{M}\p{M}*|\n/gu) || [])) clusters.push({ ch: cl, b: !!run.b, i: !!run.i, u: !!run.u });
   }
   const measure = (cl: Cl) => { ctx.font = fontFor(cl.b, cl.i); return ctx.measureText(cl.ch).width + tr; };
@@ -254,7 +254,7 @@ function drawWarpedText(
 ) {
   const [rx, ry, rw, rh] = rect;
   let t = (ts.caps ? String(text).toUpperCase() : String(text)).replace(/\s*\n\s*/g, " ");
-  if (ts.crossbarI) t = applyCrossbarI(t, ts.font);
+  if (ts.crossbarI) t = applyCrossbarI(t, ts.font, ts.crossbarAll);
   const chars = t.match(/\P{M}\p{M}*/gu) || []; // keep combining marks with their base glyph
   try { (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px"; } catch { /* ignore */ }
   const tr = ts.tracking ?? 0;
@@ -408,7 +408,7 @@ export function drawStyledText(
   ctx.font = fontString(ts);
   ctx.textBaseline = "middle";
   if (warp) { drawWarpedText(ctx, ts, text, rect, warp); return; }
-  const preText = ts.crossbarI ? applyCrossbarI(ts.caps ? String(text).toUpperCase() : String(text), ts.font) : text;
+  const preText = ts.crossbarI ? applyCrossbarI(ts.caps ? String(text).toUpperCase() : String(text), ts.font, ts.crossbarAll) : text;
   // letter-spacing (tracking) — supported in the browser canvas used for export
   try { (ctx as unknown as { letterSpacing: string }).letterSpacing = `${ts.tracking ?? 0}px`; } catch { /* older engines */ }
   const t = ts.caps ? String(preText).toUpperCase() : String(preText);
@@ -921,7 +921,7 @@ export function textInkBounds(el: TextEl): TrimRect {
       if (cx2) {
         cx2.font = fontString(el.ts);
         let t = (el.ts.caps ? el.text.toUpperCase() : el.text).replace(/\s*\n\s*/g, " ");
-        if (el.ts.crossbarI) t = applyCrossbarI(t, el.ts.font);
+        if (el.ts.crossbarI) t = applyCrossbarI(t, el.ts.font, el.ts.crossbarAll);
         const chars = t.match(/\P{M}\p{M}*/gu) || [];
         const widths = chars.map((ch) => cx2.measureText(ch).width + (el.ts.tracking ?? 0));
         const st = textStretch(el.ts);          // the arc is laid out unstretched, then scaled up

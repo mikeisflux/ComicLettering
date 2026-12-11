@@ -204,6 +204,9 @@ export interface TextStyle {
   lineHeight?: number; // line-spacing multiplier (default 1.05 — comic leading is tight)
   tracking?: number;   // letter-spacing in px (default 0)
   crossbarI?: boolean; // draw crossbars on the pronoun "I" (comic convention)
+  /* with crossbarI: cross EVERY capital I, not just the pronoun — some
+     houses letter that way; the Blambot rule (the default) is pronoun only */
+  crossbarAll?: boolean;
   fillA: string;
   fillB: string | null; // gradient bottom stop; null = solid fillA
   outlineC: string;
@@ -312,8 +315,13 @@ const hasCrossbarGlyph = (font?: string) => {
     return ok;
   } catch { return true; }
 };
-export function applyCrossbarI(text: string, font?: string): string {
-  return text.replace(/\bI(?=\b|['’])/g, hasCrossbarGlyph(font) ? CROSSBAR_GLYPH : CROSSBAR_MARKS);
+export function applyCrossbarI(text: string, font?: string, every = false): string {
+  const bar = hasCrossbarGlyph(font) ? CROSSBAR_GLYPH : CROSSBAR_MARKS;
+  /* the comic-book rule (Blambot's Comic Book Grammar & Tradition): the
+     crossbar I is the personal pronoun only — I, I'm, I'll, I've, I'd —
+     and every other I (IT, ICE, BIG) is the plain stroke. `every` crosses
+     them all, for houses that letter that way. */
+  return every ? text.replace(/I/g, bar) : text.replace(/\bI(?=\b|['’])/g, bar);
 }
 
 export interface BaseEl {
