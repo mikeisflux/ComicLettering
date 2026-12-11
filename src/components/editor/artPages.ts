@@ -2,9 +2,11 @@
    book in one go.
 
    - The page each file belongs to comes from the number in its name —
-     "page03.png", "SW3_07.jpg", "012.tif" — the LAST run of digits, so a
-     series or chapter number earlier in the name does not confuse it.
-     Files with no number go in name order after the numbered ones.
+     "page03.png", "SW3_07.jpg", "012.tif", "P2-_7.png" — decided across
+     the whole batch: the digit run that changes from file to file is the
+     page, a run that is the same in every name is a series or chapter
+     prefix (see planArtPages). Files with no number go in name order
+     after the numbered ones.
    - Pages are added until the book has enough to hold them.
    - Each picture is scaled so its WIDTH matches the page exactly (the
      left and right edges line up with the page's), and centred vertically;
@@ -32,6 +34,68 @@ export function pageNumberOf(name: string): number | null {
   return ok(pick) ? pick : null;
 }
 
+/* Which page each file belongs on (1-based), decided from the WHOLE batch
+   rather than one name at a time. A single name is ambiguous — "P2-_7"
+   could be page 2 or page 7 — but across the batch the answer is plain:
+   the digit run that CHANGES from file to file is the page number, and a
+   run that is the same in every name (a series, issue or chapter code
+   like "P2-", "SW3_", "Issue2-") is just a prefix. Among the runs that
+   vary, the one that counts along like pages (1, 2, 3…) wins, then the
+   labelled "page/pg/p" run, then the last run. Numbers starting at 0 are
+   shifted up a page; if the chosen numbers still collide, the files
+   simply go in name order. Files with no number follow in name order. */
+export function planArtPages(names: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const stems = names.map((n) => n.replace(/\.[^.]+$/, ""));
+  const runsOf = stems.map((stem) => [...stem.matchAll(/\d+/g)].map((m) => ({
+    n: parseInt(m[0], 10), before: stem.slice(0, m.index),
+    labelled: /(?:^|[^a-z])(?:page|pg|p)[ _.-]*$/i.test(stem.slice(0, m.index)),
+    version: /(?:^|[^a-z])v[ _.-]*$/i.test(stem.slice(0, m.index)),
+  })));
+  const numbered = names.map((_, i) => i).filter((i) => runsOf[i].length);
+  if (numbered.length >= 2) {
+    /* candidate slots: the k-th run from the END (names in a batch share
+       their suffix structure more reliably than their prefix) */
+    const depth = Math.min(...numbered.map((i) => runsOf[i].length));
+    let best: { k: number; score: number } | null = null;
+    for (let k = 1; k <= depth; k++) {
+      const vals = numbered.map((i) => runsOf[i][runsOf[i].length - k]);
+      if (vals.some((v) => v.version)) continue;
+      const distinct = new Set(vals.map((v) => v.n)).size;
+      if (distinct < 2) continue;                       // constant across the batch: a prefix
+      const sorted = [...new Set(vals.map((v) => v.n))].sort((a, b) => a - b);
+      const span = sorted[sorted.length - 1] - sorted[0] + 1;
+      /* how much it looks like page numbering: all distinct, counting
+         along with few gaps, labelled as a page, close to the end */
+      let score = distinct / vals.length;                 // 1 when every file has its own number
+      score += (sorted.length / span) * 0.5;              // 0.5 when contiguous
+      if (vals.every((v) => v.labelled)) score += 0.3;
+      score -= (k - 1) * 0.05;
+      if (!best || score > best.score) best = { k, score };
+    }
+    if (best) {
+      const vals = numbered.map((i) => runsOf[i][runsOf[i].length - best!.k].n);
+      const shift = Math.min(...vals) <= 0 ? 1 - Math.min(...vals) : 0;
+      const seen = new Set<number>();
+      let collide = false;
+      for (const v of vals) { if (seen.has(v + shift)) collide = true; seen.add(v + shift); }
+      if (!collide && vals.every((v) => v + shift <= 2000)) {
+        numbered.forEach((i, j) => out.set(names[i], vals[j] + shift));
+      }
+    }
+  }
+  /* fallbacks: one name on its own, or numbers that collide → name order */
+  const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  if (!out.size && numbered.length === 1) {
+    const n = pageNumberOf(names[numbered[0]]);
+    if (n) out.set(names[numbered[0]], n);
+  }
+  let next = out.size ? Math.max(...out.values()) + 1 : 1;
+  const rest = names.filter((n) => !out.has(n)).sort(natural);
+  for (const n of rest) out.set(n, next++);
+  return out;
+}
+
 export async function importArtPages(ed: EditorCtx, files: File[]) {
   const { docRef, setStatus, commit, rebuildThumbs, setPageIndex, setSelId, pageIndexRef } = ed;
   const d = docRef.current;
@@ -42,14 +106,12 @@ export async function importArtPages(ed: EditorCtx, files: File[]) {
     setStatus(`No page art to import — pick image files (${ART_FORMATS_LABEL.replace(" or PDF", "")}); PDFs go through Insert → Image….`);
     return;
   }
-  /* numbered files land on their page; the rest follow in name order */
-  const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
-  const numbered = usable.filter((f) => pageNumberOf(f.name) !== null)
-    .sort((a, b) => pageNumberOf(a.name)! - pageNumberOf(b.name)! || natural(a.name, b.name));
-  const unnumbered = usable.filter((f) => pageNumberOf(f.name) === null).sort((a, b) => natural(a.name, b.name));
-  const plan: { f: File; page: number }[] = numbered.map((f) => ({ f, page: pageNumberOf(f.name)! - 1 }));
-  let next = plan.length ? Math.max(...plan.map((p) => p.page)) + 1 : pageIndexRef.current;
-  for (const f of unnumbered) plan.push({ f, page: next++ });
+  /* the whole batch decides the page numbers (planArtPages): the digit
+     run that changes from file to file, not a series prefix */
+  const pagePlan = planArtPages(usable.map((f) => f.name));
+  const plan: { f: File; page: number }[] = usable
+    .map((f) => ({ f, page: (pagePlan.get(f.name) ?? 1) - 1 }))
+    .sort((a, b) => a.page - b.page);
 
   /* enough pages to hold the highest one — fresh page objects, the book's
      size, margin and bleed (what addPageAt does, without a commit each) */
