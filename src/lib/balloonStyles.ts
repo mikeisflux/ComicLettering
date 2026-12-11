@@ -18,6 +18,9 @@ export interface ShapeStyle {
   font?: string;
   /** transparent body: no fill drawn at all */
   none?: boolean;
+  /** the shape's own glow (see lib/glows) — saved styles carry it */
+  glow?: string;
+  glowW?: number;
   /** the WHOLE lettering look — glow, brush, outline, shadow, bold, tracking,
       leading — saved user styles carry it so "Save Style" on a balloon
       reproduces exactly what was on the page; built-in colourways leave it
@@ -59,6 +62,8 @@ export function captureShapeStyle(el: BalloonEl, name: string): ShapeStyle {
     none: f.kind === "solid" && (f.a === "transparent" || f.a === "none"),
     /* …and so does everything else about its lettering (glow included) */
     letter: el.ts ? captureLetterStyle(el.ts, name) : undefined,
+    glow: el.glow || "none",
+    glowW: el.glowW ?? 1,
   };
 }
 
@@ -66,6 +71,7 @@ export function applyShapeStyle(el: BalloonEl, s: ShapeStyle) {
   el.fill = shapeFill(s);
   el.stroke = s.stroke;
   el.strokeW = s.strokeW;
+  if (s.glow != null) { el.glow = s.glow; el.glowW = s.glowW ?? 1; }
   if (s.letter) {
     /* a saved style: the complete lettering look, scaled to this balloon's
        type size (outline and tracking are fractions of the size) */

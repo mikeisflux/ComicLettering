@@ -638,8 +638,18 @@ input[type="range"] { width: 110px; }
 
 
 .fbBrush .fbBrushSel { min-width: 104px; }
-.fbGlow .fbGlowSel { min-width: 104px; }
-.fbGlow .fbGlowAmt { min-width: 76px; }
+.fbGlow { gap: 3px; }
+.fbGlowBtn { padding: 1px 4px; line-height: 0; }
+.glowIcon { width: 22px; height: 22px; display: block; }
+.glowFly { width: 232px; padding: 10px 10px 8px; gap: 0; color: #dbe4ef; cursor: default; }
+.glowAmts { display: flex; gap: 4px; margin-bottom: 8px; }
+.glowAmts .glowAmt { flex: 1; justify-content: center; padding: 5px 4px; font-size: 12px; border: 1px solid #33465c; }
+.glowAmts .glowAmt.on { background: #2c4a6e; border-color: #5b8fc9; }
+.glowList { display: flex; flex-direction: column; gap: 1px; max-height: 320px; overflow-y: auto; }
+.glowList .glowRow { padding: 5px 8px; font-size: 13px; }
+.glowList .glowRow.on { background: #2c4a6e; }
+.glowSample { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 24px; font: 800 15px "Arial Black", Arial, sans-serif; color: #fff; }
+.glowBubble { display: block; width: 22px; height: 14px; background: #fff; border: 1.5px solid #111; border-radius: 50%; }
 .fbBrush .fbLeadIcon { font-size: 13px; }
 
 /* opacity: see the art through the letters while lining up Tuck Back */

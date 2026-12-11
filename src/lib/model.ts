@@ -420,6 +420,11 @@ export interface BalloonEl extends BaseEl {
   ts: TextStyle;
   runs?: TextRun[]; // optional inline bold/italic emphasis
   fill: FillStyle; stroke: string; strokeW: number;
+  /* a coloured halo thrown off the SHAPE itself (see lib/glows) — the
+     format bar's glowing-bubble button; the lettering's own glow lives in
+     ts.glow */
+  glow?: string;
+  glowW?: number;
   /* dx/dy: tail tip relative to the balloon centre (local, unrotated).
      bx/by: optional bend point the tail curves through.
      tx/ty: optional tangent direction at the bend (the tilt axis of a

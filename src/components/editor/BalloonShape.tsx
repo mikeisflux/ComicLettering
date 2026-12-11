@@ -3,6 +3,7 @@
    split out of Editor.tsx (module-level code, unchanged). */
 import { BalloonEl } from "@/lib/model";
 import { balloonGeom } from "@/lib/geometry";
+import { glowFilter, shapeGlowSize } from "@/lib/glows";
 import { fillOverlayTile, fillOverlayURL, isRepeating } from "@/lib/fills";
 
 /* ---------------- balloon SVG ---------------- */
@@ -36,7 +37,11 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
   return (
     <svg
       width={el.w} height={el.h}
-      style={{ position: "absolute", inset: 0, overflow: "visible", filter: el.shadow ? "drop-shadow(8px 8px 10px #00000059)" : undefined }}
+      style={{ position: "absolute", inset: 0, overflow: "visible", filter: [
+        el.shadow ? "drop-shadow(8px 8px 10px #00000059)" : "",
+        /* the shape's own halo — the same passes the exporter stamps */
+        el.glow && el.glow !== "none" ? glowFilter(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : "",
+      ].filter(Boolean).join(" ") || undefined }}
     >
       <defs>
         {f.kind === "gradient" && (() => {

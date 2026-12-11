@@ -7,7 +7,7 @@ import {
 import { balloonGeom, arcTextLayout } from "./geometry";
 import { paintFill } from "./fills";
 import { BrushKey, brushScale, brushTile } from "./brushes";
-import { glowByKey, glowPasses } from "./glows";
+import { glowByKey, glowPasses, shapeGlowSize } from "./glows";
 import { boltReach, boltSeed, drawBolts } from "./lightning";
 import { Warp, drawWarped, isWarped, warpBounds, warpCells, warpStretch } from "./warp";
 import { canvasFilterSupported, pixelFilter } from "./canvasCompat";
@@ -760,6 +760,26 @@ function drawEl(
   } else if (el.type === "balloon") {
     const g = balloonGeom(el);
     const path = new Path2D(g.d);
+    /* the shape's glow: the same ramp of passes the lettering glow uses,
+       stamped as canvas shadows of the body — widest and coolest first.
+       A see-through balloon gets the halo off its outline instead. */
+    if (el.glow && el.glow !== "none") {
+      const k = ctxScale(ctx);
+      const seeThrough = el.fill.kind === "solid" && (el.fill.a === "transparent" || el.fill.a === "none");
+      for (const p of glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1)) {
+        ctx.save();
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = p.blur * k;
+        if (seeThrough) {
+          ctx.strokeStyle = el.stroke; ctx.lineWidth = Math.max(1, el.strokeW);
+          ctx.stroke(path); ctx.stroke(path);
+        } else {
+          ctx.fillStyle = el.fill.kind === "solid" ? el.fill.a : "#ffffff";
+          ctx.fill(path); ctx.fill(path);
+        }
+        ctx.restore();
+      }
+    }
     if (el.shadow) {
       ctx.save();
       shapeShadow(ctx, true, 8, 10);

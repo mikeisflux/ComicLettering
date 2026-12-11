@@ -9,7 +9,7 @@ import { NumField, ToolBtn, Slider } from "./chrome";
 import { FontMenu, SubtypeSelect, tsVariant } from "./FontMenu";
 import { gradCss } from "./GradientMaker";
 import { BRUSHES } from "@/lib/brushes";
-import { GLOWS } from "@/lib/glows";
+import { GLOWS, glowFilter } from "@/lib/glows";
 import { EditorCtx } from "./ctx";
 import {
   addFromTray, alignSel, applyQuickFill, applyQuickStroke, balanceRag, clipboardText,
@@ -364,6 +364,90 @@ function renderActionBtn(ed: EditorCtx) {
   );
 }
 
+/* ---------------- glow pickers (lettering + bubble) ---------------- */
+
+let glowFlyPos = { left: 0, top: 0 };
+const GLOW_AMOUNTS: [number, string][] = [[0.5, "Soft"], [1, "Normal"], [1.6, "Strong"], [2.4, "Blazing"]];
+
+/* a T with a halo, and a speech bubble with a halo */
+const GlowTIcon = () => (
+  <svg className="glowIcon" viewBox="0 0 22 22" aria-hidden>
+    <text x="11" y="16.5" textAnchor="middle" fontSize="16" fontWeight="800" fontFamily="Arial Black, Arial, sans-serif"
+      fill="#111" style={{ filter: "drop-shadow(0 0 1.5px #0d7cff) drop-shadow(0 0 3px #a8f0ff)" }}>T</text>
+  </svg>
+);
+const GlowBubbleIcon = () => (
+  <svg className="glowIcon" viewBox="0 0 22 22" aria-hidden>
+    <path d="M4 4.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-7.5L7 18v-3.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z"
+      fill="#fff" stroke="#111" strokeWidth="1.4" style={{ filter: "drop-shadow(0 0 1.5px #b20af5) drop-shadow(0 0 3px #e2b0ff)" }} />
+  </svg>
+);
+
+function renderGlowBtns(ed: EditorCtx) {
+  const { openMenu, setOpenMenu, selEl } = ed;
+  const selTs = selEl && (selEl.type === "balloon" || selEl.type === "text") ? selEl.ts : null;
+  const bal = selEl && selEl.type === "balloon" ? (selEl as BalloonEl) : null;
+  const anchor = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    glowFlyPos = { left: Math.max(4, Math.min(r.left, window.innerWidth - 250)), top: r.bottom + 4 };
+  };
+  const open = (which: "glowfly" | "bubbleglowfly") => (e: React.MouseEvent<HTMLElement>) => {
+    anchor(e.currentTarget);
+    setOpenMenu(openMenu === which ? null : which);
+  };
+  const picker = (which: "glowfly" | "bubbleglowfly") => {
+    const text = which === "glowfly";
+    const cur = text ? (selTs?.glow ?? "none") : (bal?.glow ?? "none");
+    const curW = text ? (selTs?.glowW ?? 1) : (bal?.glowW ?? 1);
+    const setGlow = (k: string) => text
+      ? ed.mutateText((x) => { x.ts.glow = k; })
+      : ed.mutateBalloon((b) => { b.glow = k; });
+    const setAmt = (v: number) => text
+      ? ed.mutateText((x) => { x.ts.glowW = v; })
+      : ed.mutateBalloon((b) => { b.glowW = v; });
+    return (
+      <>
+        <div className="menuBackdrop" onPointerDown={() => setOpenMenu(null)} />
+        <div className="tuckFly glowFly" style={{ left: glowFlyPos.left, top: glowFlyPos.top }}
+          onPointerDown={(e) => e.stopPropagation()}>
+          <div className="actionFlyHead">{text ? "Lettering glow" : "Bubble glow"}</div>
+          <div className="glowAmts">
+            {GLOW_AMOUNTS.map(([v, label]) => (
+              <button key={v} className={"glowAmt" + (Math.abs(curW - v) < 0.01 ? " on" : "")}
+                disabled={cur === "none"} onClick={() => setAmt(v)}>{label}</button>
+            ))}
+          </div>
+          <div className="glowList">
+            {GLOWS.map((g) => (
+              <button key={g.k} className={"glowRow" + (cur === g.k ? " on" : "")}
+                onClick={() => { setGlow(g.k); }}>
+                <span className="glowSample" style={{ filter: g.ramp.length ? glowFilter(g.k, 22, 1) : undefined }}>
+                  {text ? "Aa" : <span className="glowBubble" />}
+                </span>
+                <span>{g.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+  };
+  return (
+    <span className="fbGroup fbGlow">
+      <button className={"fbTog fbGlowBtn" + ((selTs?.glow ?? "none") !== "none" ? " on" : "")} disabled={!selTs}
+        title="Glow around the lettering — click to pick one" onClick={open("glowfly")}>
+        <GlowTIcon />
+      </button>
+      <button className={"fbTog fbGlowBtn" + ((bal?.glow ?? "none") !== "none" ? " on" : "")} disabled={!bal}
+        title="Glow around the speech bubble itself — click to pick one (select a balloon)" onClick={open("bubbleglowfly")}>
+        <GlowBubbleIcon />
+      </button>
+      {openMenu === "glowfly" && picker("glowfly")}
+      {openMenu === "bubbleglowfly" && picker("bubbleglowfly")}
+    </span>
+  );
+}
+
 /* ---------------- Tuck Back button with tool flyout ---------------- */
 
 /* press-and-hold timer + "the hold opened the flyout, swallow the click"
@@ -700,25 +784,9 @@ export function renderFormatBar(ed: EditorCtx) {
     </span>
 
     {/* glow: a coloured halo thrown off the lettering */}
-    <span className="fbGroup fbGlow">
-      <span className="fbLeadIcon" aria-hidden>✨</span>
-      <select className="fbGlowSel" disabled={!selTs} title="Glow around the lettering"
-        value={selTs?.glow ?? "none"}
-        onChange={(e) => ed.mutateText((x) => { x.ts.glow = e.target.value; })}>
-        {GLOWS.map((g) => (
-          <option key={g.k} value={g.k}>{g.label}</option>
-        ))}
-      </select>
-      <select className="fbGlowAmt" disabled={!selTs || (selTs.glow ?? "none") === "none"}
-        title="How far the glow spreads"
-        value={String(selTs?.glowW ?? 1)}
-        onChange={(e) => ed.mutateText((x) => { x.ts.glowW = parseFloat(e.target.value); })}>
-        <option value="0.5">Soft</option>
-        <option value="1">Normal</option>
-        <option value="1.6">Strong</option>
-        <option value="2.4">Blazing</option>
-      </select>
-    </span>
+    {/* glows: a click opens the picker — one for the lettering, one for the
+        bubble's own shape */}
+    {renderGlowBtns(ed)}
 
     {/* opacity: drop the letters see-through to line up a Tuck Back cutout
         over the artwork, then snap back to full with the % button */}

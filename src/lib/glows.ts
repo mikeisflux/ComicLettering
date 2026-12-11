@@ -44,6 +44,10 @@ export const GLOWS: Glow[] = [
 
 export const glowByKey = (k?: string) => GLOWS.find((g) => g.k === k) ?? GLOWS[0];
 
+/** the "type size" a balloon's shape glow scales from — a third of its
+    shorter side, so a big bubble throws a bigger halo than a small one */
+export const shapeGlowSize = (w: number, h: number) => Math.max(24, Math.min(w, h) * 0.35);
+
 /** passes from widest/coolest to tightest/hottest */
 export function glowPasses(key: string | undefined, size: number, strength = 1): { color: string; blur: number }[] {
   const g = glowByKey(key);
