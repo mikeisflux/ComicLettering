@@ -632,6 +632,7 @@ export function joinLinks(page: Page): JoinLink[] {
    doc through here, so a balloon saved months ago behaves exactly like one
    made this morning instead of needing to be deleted and rebuilt. */
 export function normalizeDoc(doc: Doc): Doc {
+  setCrossbarDefault(doc.crossbar ?? "off");
   for (const p of doc.pages ?? []) {
     for (const el of p.els ?? []) {
       /* numeric defaults: a pre-outline document (or a hand-edited one)
@@ -875,6 +876,9 @@ export interface Doc {
   styles?: { shapes?: unknown[]; letters?: unknown[] };
   /* the one-time legacy lettering refit has run on this book */
   refit?: number;
+  /* Format → Crossbar I (whole book): the default for new lettering, and
+     what the command applied to everything already there */
+  crossbar?: CrossbarMode;
 }
 export type Assets = Record<string, string>;
 
@@ -1290,11 +1294,21 @@ export function reseedIds(doc: Doc) {
   }
 }
 
+/* The book's crossbar-I setting (Format → Crossbar I, whole book): what
+   every NEW balloon and text box starts with. Kept on the document and
+   mirrored here so the element factories, which have no document in hand,
+   pick it up; normalizeDoc syncs it whenever a book loads. */
+export type CrossbarMode = "off" | "pronoun" | "all";
+let crossbarMode: CrossbarMode = "off";
+export const setCrossbarDefault = (m: CrossbarMode) => { crossbarMode = m; };
+export const crossbarDefault = () => crossbarMode;
+
 export const defaultTextStyle = (over: Partial<TextStyle> = {}): TextStyle => ({
   font: "lmccasual", size: DEFAULT_TEXT_SIZE, bold: false, italic: false, caps: false,
   lineHeight: 1.05,
   align: "center", fillA: "#111111", fillB: null,
   outlineC: "#111111", outlineW: 0, shadow: false, shadowC: "#00000088",
+  ...(crossbarMode !== "off" ? { crossbarI: true, crossbarAll: crossbarMode === "all" } : {}),
   ...over,
 });
 

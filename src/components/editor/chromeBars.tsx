@@ -19,6 +19,7 @@ import {
 import { ActionControls } from "./ActionControls";
 import { clearArt, exportLettering, lockArtAllPages } from "./letteringIO";
 import { gatherPastBleed, selectPastBleed } from "./bleedOps";
+import { setBookCrossbar } from "./bookSettings";
 import { detectPanelsFromArt } from "./panelOps";
 import { newDocument } from "./projectOps";
 
@@ -169,6 +170,11 @@ export function renderMenuBar(ed: EditorCtx) {
         ["—", null],
         ["Bigger", () => ed.mutateText((x) => { if (x.ts) x.ts.size = clamp(Math.round(x.ts.size * 1.12), 8, 800); })],
         ["Smaller", () => ed.mutateText((x) => { if (x.ts) x.ts.size = clamp(Math.round(x.ts.size / 1.12), 8, 800); })],
+        ["—", null],
+        /* the book-wide crossbar-I rule — a tick marks the current setting */
+        [`${(ed.doc?.crossbar ?? "off") === "off" ? "✓ " : "\u2003"}Crossbar I: Off (whole book)`, () => setBookCrossbar(ed, "off")],
+        [`${(ed.doc?.crossbar ?? "off") === "pronoun" ? "✓ " : "\u2003"}Crossbar I: Pronoun Only — standard (whole book)`, () => setBookCrossbar(ed, "pronoun")],
+        [`${(ed.doc?.crossbar ?? "off") === "all" ? "✓ " : "\u2003"}Crossbar I: Every I (whole book)`, () => setBookCrossbar(ed, "all")],
 
       ]],
       ["Arrange", [
