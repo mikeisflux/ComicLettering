@@ -501,9 +501,16 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     finally { for (const u of temp) { forgetImage(u); URL.revokeObjectURL(u); } }
   }, []);
 
+  /* one debounce timer PER PAGE: a single shared timer meant that editing
+     page 2 within 700ms of editing page 1 (Ctrl+\, Page Down, Ctrl+\)
+     cancelled page 1's pending thumbnail, which then showed the old
+     balloon sizes until something else touched that page */
+  const thumbTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const scheduleThumb = useCallback((pi: number) => {
-    if (thumbTimer.current) clearTimeout(thumbTimer.current);
-    thumbTimer.current = setTimeout(async () => {
+    const pending = thumbTimers.current.get(pi);
+    if (pending) clearTimeout(pending);
+    thumbTimers.current.set(pi, setTimeout(async () => {
+      thumbTimers.current.delete(pi);
       const d = docRef.current;
       if (!d || !d.pages[pi]) return;
       const gen = thumbGenRef.current;
@@ -512,7 +519,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
         if (thumbGenRef.current !== gen) return; // pages changed mid-render
         setThumbs((t) => ({ ...t, [pi]: url }));
       } catch { /* ignore */ }
-    }, 700);
+    }, 700));
   }, [thumbOf]);
 
   /* refresh every page thumbnail (after multi-page edits: find/replace,
