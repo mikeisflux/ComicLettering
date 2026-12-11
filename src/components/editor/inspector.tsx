@@ -44,7 +44,9 @@ export function tsControls(ed: EditorCtx, el: BalloonEl | TextEl) {
           title="The comic-book rule (Blambot): the crossbar I is the pronoun only — I, I'm, I'll — and IT, ICE, BIG keep the plain I. Choose Every I to cross them all."
           onChange={(e) => {
             const v = e.target.value;
-            set({ crossbarI: v !== "off", crossbarAll: v === "all" });
+            /* on lettering this is the piece's OWN choice — the book-wide
+               rule never reaches lettering (crossbarOwn) */
+            set({ crossbarI: v !== "off", crossbarAll: v === "all", crossbarOwn: v !== "off" });
           }}>
           <option value="off">Off</option>
           <option value="pronoun">Pronoun only (standard)</option>

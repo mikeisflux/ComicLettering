@@ -22,8 +22,9 @@ export function setBookCrossbar(ed: EditorCtx, mode: CrossbarMode) {
         e.ts.crossbarI = mode !== "off";
         e.ts.crossbarAll = mode === "all";
         n++;
-      } else if (e.type === "text") {
-        /* lettering/SFX: never crossed by the book rule */
+      } else if (e.type === "text" && !e.ts.crossbarOwn) {
+        /* lettering/SFX: never crossed by the book rule (a crossbar chosen
+           for the piece itself in the Inspector stays) */
         delete e.ts.crossbarI; delete e.ts.crossbarAll;
       }
     }

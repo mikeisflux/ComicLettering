@@ -207,6 +207,11 @@ export interface TextStyle {
   /* with crossbarI: cross EVERY capital I, not just the pronoun — some
      houses letter that way; the Blambot rule (the default) is pronoun only */
   crossbarAll?: boolean;
+  /* LETTERING/SFX only: the crossbar was chosen for this piece itself in
+     the Inspector. The book-wide rule is a dialogue convention and never
+     reaches lettering — without this flag a text element's crossbar
+     flags are stripped when the book loads (normalizeDoc). */
+  crossbarOwn?: boolean;
   fillA: string;
   fillB: string | null; // gradient bottom stop; null = solid fillA
   outlineC: string;
@@ -635,6 +640,11 @@ export function normalizeDoc(doc: Doc): Doc {
   setCrossbarDefault(doc.crossbar ?? "off");
   for (const p of doc.pages ?? []) {
     for (const el of p.els ?? []) {
+      /* lettering never takes the book's crossbar rule: only a crossbar
+         chosen for the piece itself survives */
+      if (el.type === "text" && el.ts && el.ts.crossbarI && !el.ts.crossbarOwn) {
+        delete el.ts.crossbarI; delete el.ts.crossbarAll;
+      }
       /* numeric defaults: a pre-outline document (or a hand-edited one)
          put NaN into layout math and a NaN-sized scratch canvas threw */
       if (typeof el.rot !== "number" || !Number.isFinite(el.rot)) el.rot = 0;
