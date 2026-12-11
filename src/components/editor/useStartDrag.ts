@@ -390,29 +390,24 @@ export function useStartDrag(deps: DragDeps) {
         const [ldx, ldy] = rotVec(pt.x - cx, pt.y - cy, -orig.rot);
         const oldTail = (orig as BalloonEl).tail;
         const next: NonNullable<BalloonEl["tail"]> = { dx: Math.round(ldx), dy: Math.round(ldy) };
-        /* the bend rides WITH the tail: it keeps its place relative to the
-           tail (how far along, how far to the side), so a centred bend stays
-           centred — a straight tail stays straight as the tip moves — and
-           a deliberately bent tail keeps its curve. (It used to stay planted
-           on the page, so dragging the tip bent a tail the letterer had
-           never bent.) The tilt axis turns with the tail. */
-        if (oldTail && oldTail.bx != null && oldTail.by != null) {
-          const L0 = Math.hypot(oldTail.dx, oldTail.dy), L1 = Math.hypot(next.dx, next.dy);
-          if (L0 > 1 && L1 > 1) {
-            const u0 = [oldTail.dx / L0, oldTail.dy / L0], u1 = [next.dx / L1, next.dy / L1];
-            const along = (oldTail.bx * u0[0] + oldTail.by * u0[1]) / L0;
-            const side = (u0[0] * oldTail.by - u0[1] * oldTail.bx) / L0;
-            next.bx = Math.round((along * u1[0] - side * u1[1]) * L1);
-            next.by = Math.round((along * u1[1] + side * u1[0]) * L1);
-            if (oldTail.tx != null && oldTail.ty != null) {
-              const turn = Math.atan2(u1[1], u1[0]) - Math.atan2(u0[1], u0[0]);
-              const c = Math.cos(turn), sn = Math.sin(turn);
-              next.tx = oldTail.tx * c - oldTail.ty * sn;
-              next.ty = oldTail.tx * sn + oldTail.ty * c;
-            }
-          } else {
+        /* The red bend dot is LOCKED on the page while the tip moves: it
+           stays exactly where it sits and the tail curves through it, until
+           the letterer drags the dot itself. A tail that has never been
+           bent shows its dot at the tail's midpoint — that spot is pinned
+           at the start of the drag, so it stays put too (it used to ride
+           along with the tip, and a relative-shape version moved it as
+           well; both read as the dot "moving on its own"). */
+        if (oldTail) {
+          if (oldTail.bx != null && oldTail.by != null) {
             next.bx = oldTail.bx; next.by = oldTail.by;
+          } else {
+            /* pin the dot where the overlay drew it: midway between the
+               body's edge and the tip (the single-tail formula) */
+            const t = Math.atan2(oldTail.dy, oldTail.dx);
+            const ex = (orig.w / 2) * Math.cos(t), ey = (orig.h / 2) * Math.sin(t);
+            next.bx = Math.round((ex + oldTail.dx) / 2); next.by = Math.round((ey + oldTail.dy) / 2);
           }
+          if (oldTail.tx != null && oldTail.ty != null) { next.tx = oldTail.tx; next.ty = oldTail.ty; }
         }
         cur.tail = next;
         /* joining happens on RELEASE (see onUp) — joining here, mid-move,
