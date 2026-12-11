@@ -1390,10 +1390,12 @@ export function makeText(x: number, y: number, w: number, h: number, sfx: boolea
   return {
     ...base(x, y, w, h), type: "text",
     text: sfx ? "POW!" : "Abc",
+    /* lettering never inherits the book's crossbar-I rule — it is a
+       dialogue convention (SHTHIK! is not the pronoun) */
     ts: sfx
       /* 70px: 140 filled a third of the page with the placeholder alone */
-      ? defaultTextStyle({ font: "bangers", size: 70, fillA: "#ffd21f", fillB: "#ff7a00", outlineC: "#111111", outlineW: 8, shadow: true })
-      : defaultTextStyle({ font: "lmccasual" }),
+      ? defaultTextStyle({ font: "bangers", size: 70, fillA: "#ffd21f", fillB: "#ff7a00", outlineC: "#111111", outlineW: 8, shadow: true, crossbarI: false, crossbarAll: false })
+      : defaultTextStyle({ font: "lmccasual", crossbarI: false, crossbarAll: false }),
   };
 }
 

@@ -81,7 +81,7 @@ The Styles panel applies whole colourways; right-click → Save Style captures a
 
 ## Text and display lettering
 
-Text boxes hold captions and credits; Lettering is display type for titles and sound effects. Both use the studio's 150+ comic fonts (Insert → Import Custom Font… adds your own), with per-word bold, italic and underline exactly as emphasis is done on the printed page. Dialogue follows comic grammar automatically, including the crossbar-I rule: with Crossbar “I” on, only the personal pronoun — I, I'm, I'll, I've — gets the crossbar, and IT, ICE and BIG keep the plain stroke (Blambot's Comic Book Grammar & Tradition); switch it to Every I for houses that cross them all. Format → Crossbar I … (whole book) sets the rule for every balloon and text box on every page at once and makes it the default for new ones; the Inspector's Crossbar “I” choice still overrides it per item.
+Text boxes hold captions and credits; Lettering is display type for titles and sound effects. Both use the studio's 150+ comic fonts (Insert → Import Custom Font… adds your own), with per-word bold, italic and underline exactly as emphasis is done on the printed page. Dialogue follows comic grammar automatically, including the crossbar-I rule: with Crossbar “I” on, only the personal pronoun — I, I'm, I'll, I've — gets the crossbar, and IT, ICE and BIG keep the plain stroke (Blambot's Comic Book Grammar & Tradition); switch it to Every I for houses that cross them all. Format → Crossbar I … (whole book) sets the rule for every balloon and caption on every page at once and makes it the default for new ones; sound effects and display lettering are left plain, and the Inspector's Crossbar “I” choice still overrides it per item.
 
 ### Warping
 
