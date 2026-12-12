@@ -92,17 +92,21 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
           </pattern>
         )}
         {halo.length > 0 && (
-          <filter id={hid} x="-80%" y="-80%" width="260%" height="260%" colorInterpolationFilters="sRGB">
+          <filter id={hid} x="-100%" y="-100%" width="300%" height="300%" colorInterpolationFilters="sRGB">
+            {/* the passes CHAIN like a CSS drop-shadow list: each one blurs
+                the shape PLUS the halos before it, so spread and density
+                build up pass by pass — the look the lettering glow has */}
             {halo.map((p, i) => (
               <React.Fragment key={i}>
-                <feGaussianBlur in="SourceAlpha" stdDeviation={p.blur / 2} result={`b${i}`} />
+                <feGaussianBlur in={i === 0 ? "SourceAlpha" : `m${i - 1}`} stdDeviation={p.blur / 2} result={`b${i}`} />
+                <feComponentTransfer in={`b${i}`} result={`a${i}`}><feFuncA type="linear" slope="1.6" /></feComponentTransfer>
                 <feFlood floodColor={p.color} result={`c${i}`} />
-                <feComposite in={`c${i}`} in2={`b${i}`} operator="in" result={`g${i}`} />
+                <feComposite in={`c${i}`} in2={`a${i}`} operator="in" result={`g${i}`} />
+                <feMerge result={`m${i}`}><feMergeNode in={`g${i}`} /><feMergeNode in={i === 0 ? "SourceAlpha" : `m${i - 1}`} /></feMerge>
               </React.Fragment>
             ))}
-            <feMerge result="haloAll">{halo.map((_, i) => <feMergeNode key={i} in={`g${i}`} />)}</feMerge>
             {/* the halo only — nothing inside the shape (or the union) */}
-            <feComposite in="haloAll" in2="SourceAlpha" operator="out" />
+            <feComposite in={`m${halo.length - 1}`} in2="SourceAlpha" operator="out" />
           </filter>
         )}
         {melt && mergeBase && (
