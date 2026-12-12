@@ -766,17 +766,43 @@ function drawEl(
     if (el.glow && el.glow !== "none") {
       const k = ctxScale(ctx);
       const seeThrough = el.fill.kind === "solid" && (el.fill.a === "transparent" || el.fill.a === "none");
-      for (const p of glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1)) {
-        ctx.save();
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.blur * k;
-        if (seeThrough) {
-          ctx.strokeStyle = el.stroke; ctx.lineWidth = Math.max(1, el.strokeW);
-          ctx.stroke(path); ctx.stroke(path);
-        } else {
-          ctx.fillStyle = el.fill.kind === "solid" ? el.fill.a : "#ffffff";
-          ctx.fill(path); ctx.fill(path);
+      /* a joined balloon glows as ONE with its partner: the halo is built
+         from the union of the two shapes and only the halo is painted —
+         the union's own interior is knocked out — so nothing lands across
+         the seam or over the partner's already-drawn words. */
+      const union = new Path2D(path);
+      if (merge) {
+        const m = new DOMMatrix();
+        m.translateSelf(merge.cx, merge.cy);
+        m.rotateSelf(merge.rot);
+        m.translateSelf(-merge.bw / 2, -merge.bh / 2);
+        union.addPath(new Path2D(merge.d), m);
+      }
+      const sc = document.createElement("canvas");
+      sc.width = ctx.canvas.width; sc.height = ctx.canvas.height;
+      const s2 = sc.getContext("2d");
+      if (s2) {
+        s2.setTransform(ctx.getTransform());
+        for (const p of glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1)) {
+          s2.save();
+          s2.shadowColor = p.color;
+          s2.shadowBlur = p.blur * k;
+          if (seeThrough) {
+            s2.strokeStyle = el.stroke; s2.lineWidth = Math.max(1, el.strokeW);
+            s2.stroke(union); s2.stroke(union);
+          } else {
+            s2.fillStyle = "#000000";
+            s2.fill(union); s2.fill(union);
+          }
+          s2.restore();
         }
+        if (!seeThrough) {
+          s2.globalCompositeOperation = "destination-out";
+          s2.fillStyle = "#000"; s2.fill(union);
+        }
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(sc, 0, 0);
         ctx.restore();
       }
     }

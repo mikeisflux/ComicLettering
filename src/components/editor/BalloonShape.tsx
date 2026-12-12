@@ -1,9 +1,10 @@
 "use client";
+import React from "react";
 /* ComicLettering Studio — balloon SVG renderer
    split out of Editor.tsx (module-level code, unchanged). */
 import { BalloonEl } from "@/lib/model";
 import { balloonGeom } from "@/lib/geometry";
-import { glowFilter, shapeGlowSize } from "@/lib/glows";
+import { glowPasses, shapeGlowSize } from "@/lib/glows";
 import { fillOverlayTile, fillOverlayURL, isRepeating } from "@/lib/fills";
 
 /* ---------------- balloon SVG ---------------- */
@@ -19,7 +20,15 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
 }) {
   const g = balloonGeom(el);
   const f = el.fill;
-  const gid = `grad-${el.id}`, cid = `clip-${el.id}`, pid = `pat-${el.id}`, mid = `melt-${el.id}`;
+  const gid = `grad-${el.id}`, cid = `clip-${el.id}`, pid = `pat-${el.id}`, mid = `melt-${el.id}`, hid = `halo-${el.id}`;
+  /* The shape's glow is an SVG filter that keeps ONLY the halo (the blurred
+     passes with the shape's own alpha knocked out), drawn under the body.
+     A joined balloon feeds the filter the UNION of itself and its partner,
+     so the halo wraps the merged blob and nothing is painted across the
+     seam — two glowing bubbles that melt together glow as one. (The old
+     CSS drop-shadow haloed each body on its own, and the later bubble's
+     halo showed across the earlier one.) */
+  const halo = el.glow && el.glow !== "none" ? glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : [];
   /* melt (overlapping join): the two same-colour bodies union on their own —
      we must NOT fill the partner over this SVG (that painted over the
      partner's own text). Instead mask THIS balloon's outline so its seam
@@ -37,11 +46,7 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
   return (
     <svg
       width={el.w} height={el.h}
-      style={{ position: "absolute", inset: 0, overflow: "visible", filter: [
-        el.shadow ? "drop-shadow(8px 8px 10px #00000059)" : "",
-        /* the shape's own halo — the same passes the exporter stamps */
-        el.glow && el.glow !== "none" ? glowFilter(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : "",
-      ].filter(Boolean).join(" ") || undefined }}
+      style={{ position: "absolute", inset: 0, overflow: "visible", filter: el.shadow ? "drop-shadow(8px 8px 10px #00000059)" : undefined }}
     >
       <defs>
         {f.kind === "gradient" && (() => {
@@ -86,6 +91,20 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
             <image href={tileURL} width={tile.width} height={tile.height} />
           </pattern>
         )}
+        {halo.length > 0 && (
+          <filter id={hid} x="-80%" y="-80%" width="260%" height="260%" colorInterpolationFilters="sRGB">
+            {halo.map((p, i) => (
+              <React.Fragment key={i}>
+                <feGaussianBlur in="SourceAlpha" stdDeviation={p.blur / 2} result={`b${i}`} />
+                <feFlood floodColor={p.color} result={`c${i}`} />
+                <feComposite in={`c${i}`} in2={`b${i}`} operator="in" result={`g${i}`} />
+              </React.Fragment>
+            ))}
+            <feMerge result="haloAll">{halo.map((_, i) => <feMergeNode key={i} in={`g${i}`} />)}</feMerge>
+            {/* the halo only — nothing inside the shape (or the union) */}
+            <feComposite in="haloAll" in2="SourceAlpha" operator="out" />
+          </filter>
+        )}
         {melt && mergeBase && (
           /* white = keep, black = drop: hide this balloon's outline where it
              crosses INTO the partner, so the melted blob has no inner seam */
@@ -95,6 +114,12 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
           </mask>
         )}
       </defs>
+      {halo.length > 0 && (
+        <g filter={`url(#${hid})`}>
+          <path d={g.d} fill="#000" />
+          {mergeBase && <path d={mergeBase.d} transform={mergeBase.tf} fill="#000" />}
+        </g>
+      )}
       {mergeBase && el.strokeW > 0 && !g.noStroke && (
         /* joined balloons: stroke under, fills over → outlines union */
         <path d={g.d} fill="none" stroke={el.stroke} strokeWidth={el.strokeW * 2}
