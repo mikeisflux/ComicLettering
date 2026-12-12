@@ -109,7 +109,9 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
         )}
       </defs>
       {halo && (
-        <g style={{ filter: halo }} mask={`url(#${hid})`}>
+        /* decoration only: the union copy of the partner must never catch a
+           click meant for the partner (it made the first bubble unmovable) */
+        <g style={{ filter: halo, pointerEvents: "none" }} mask={`url(#${hid})`}>
           <path d={g.d} fill="#000" />
           {mergeBase && <path d={mergeBase.d} transform={mergeBase.tf} fill="#000" />}
         </g>
