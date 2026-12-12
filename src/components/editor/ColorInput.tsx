@@ -4,14 +4,21 @@
    The browser's native color field opens the OPERATING SYSTEM's dialog
    (on Windows the old GDI one), whose preview box ignores clicks in the
    spectrum until the brightness slider is moved, and which looks and
-   behaves differently on Windows, macOS, Android and iOS. This popover is
+   behaves differently on Windows, macOS, Android and iOS. This picker is
    the same everywhere: the big preview is ALWAYS the last thing clicked —
    a basic swatch, a recent color, a point in the spectrum, the hue bar,
    a typed hex — and the change lands live.
 
+   The popover is rendered by ONE host at the editor root (ColorPickerHost),
+   not by the field that opened it: a field inside a palette popover or an
+   inspector row may be unmounted by the very change it makes (the palette
+   closes, the row re-keys), and that used to take the picker down with it
+   on the first click. The host keeps it open until OK, Cancel, Escape or a
+   click outside — so colors can be tried and compared.
+
    Same contract as the native input so call sites do not change: `value`
    is a #rrggbb, `onInput` fires on every live change (while dragging),
-   `onChange` fires on release and when the popover closes. */
+   `onChange` fires on release/pick and when the picker closes. */
 import React, { useEffect, useRef, useState } from "react";
 
 type Ev = { target: HTMLInputElement };
@@ -37,6 +44,7 @@ const RECENT_KEY = "lmc.recentColors";
 
 const ev = (value: string): Ev => ({ target: { value } as unknown as HTMLInputElement });
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const isHex = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
 
 function hexToRgb(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -67,8 +75,6 @@ function hsvToHex(h: number, s: number, v: number): string {
   else if (h < 300) [r, g, b] = [x, 0, c]; else [r, g, b] = [c, 0, x];
   return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
 }
-const isHex = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
-
 function loadRecent(): string[] {
   try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter(isHex).slice(0, 16) : []; } catch { return []; }
 }
@@ -79,85 +85,76 @@ function pushRecent(hex: string) {
   } catch { /* private mode etc. */ }
 }
 
-export function ColorInput({ value, onChange, onInput, title, className, style, disabled }: ColorInputProps) {
-  const start = isHex(value || "") ? (value as string).toLowerCase() : "#000000";
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ left: 0, top: 0 });
+/* ---------------- the one picker, opened by any field ---------------- */
+
+interface Req {
+  rect: DOMRect;
+  value: string;
+  onInput?: (e: Ev) => void;
+  onChange?: (e: Ev) => void;
+  /* the field that opened it, to mirror the live color on its swatch */
+  onLive?: (hex: string) => void;
+}
+let hostOpen: ((r: Req) => void) | null = null;
+let hostClose: (() => void) | null = null;
+
+export function ColorPickerHost() {
+  const [req, setReq] = useState<Req | null>(null);
+  useEffect(() => {
+    hostOpen = (r) => setReq(r);
+    hostClose = () => setReq(null);
+    return () => { hostOpen = null; hostClose = null; };
+  }, []);
+  if (!req) return null;
+  return <Picker key={req.rect.left + ":" + req.rect.top + ":" + req.value} req={req} dismiss={() => setReq(null)} />;
+}
+
+function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
+  const start = isHex(req.value) ? req.value.toLowerCase() : "#000000";
   const [hsv, setHsv] = useState<[number, number, number]>(() => rgbToHsv(...hexToRgb(start)));
   const [hex, setHex] = useState(start);
   const [hexField, setHexField] = useState(start);
-  const [recent, setRecent] = useState<string[]>([]);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const [recent] = useState<string[]>(() => loadRecent());
   const sqRef = useRef<HTMLDivElement>(null);
   const hueRef = useRef<HTMLDivElement>(null);
-  const openedWith = useRef(start);
-
-  /* follow the value while closed (the element under it may change) */
-  useEffect(() => {
-    if (open) return;
-    const v = isHex(value || "") ? (value as string).toLowerCase() : "#000000";
-    setHex(v); setHexField(v); setHsv(rgbToHsv(...hexToRgb(v)));
-  }, [value, open]);
-
-  const place = () => {
-    const r = btnRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const W = 292, H = 372;
-    const left = Math.max(6, Math.min(r.left, window.innerWidth - W - 6));
-    const top = r.bottom + H + 6 <= window.innerHeight ? r.bottom + 6 : Math.max(6, r.top - H - 6);
-    setPos({ left, top });
-  };
-  const show = () => {
-    if (disabled) return;
-    place();
-    openedWith.current = hex;
-    setRecent(loadRecent());
-    setOpen(true);
-  };
+  const W = 292, H = 392;
+  const left = Math.max(6, Math.min(req.rect.left, (typeof window !== "undefined" ? window.innerWidth : 1200) - W - 6));
+  const below = req.rect.bottom + H + 6 <= (typeof window !== "undefined" ? window.innerHeight : 800);
+  const top = below ? req.rect.bottom + 6 : Math.max(6, req.rect.top - H - 6);
 
   /* every click or drag lands here: the preview, the fields and the live
-     value all follow the LAST thing clicked */
+     value all follow the LAST thing clicked; the picker stays open */
   const apply = (h: number, s: number, v: number, final: boolean) => {
     const next = hsvToHex(h, s, v);
     setHsv([h, s, v]); setHex(next); setHexField(next);
-    onInput?.(ev(next));
-    if (final) onChange?.(ev(next));
+    req.onLive?.(next);
+    req.onInput?.(ev(next));
+    if (final) req.onChange?.(ev(next));
   };
   const pick = (c: string, final = true) => {
     const [r, g, b] = hexToRgb(c);
     const [h, s, v] = rgbToHsv(r, g, b);
-    /* keep the hue when picking a gray, so the square does not jump */
-    apply(s === 0 ? hsv[0] : h, s, v, final);
+    apply(s === 0 ? hsv[0] : h, s, v, final);     // a gray keeps the hue so the square stays put
   };
-  const close = () => {
-    setOpen(false);
-    if (hex !== openedWith.current) { pushRecent(hex); onChange?.(ev(hex)); }
-  };
+  const ok = () => { if (hex !== start) { pushRecent(hex); req.onChange?.(ev(hex)); } dismiss(); };
+  const cancel = () => { req.onLive?.(start); req.onInput?.(ev(start)); if (hex !== start) req.onChange?.(ev(start)); dismiss(); };
 
-  const dragSquare = (e: React.PointerEvent) => {
-    const el = sqRef.current; if (!el) return;
+  const drag = (el: HTMLElement | null, e: React.PointerEvent, at: (x: number, y: number, final: boolean) => void) => {
+    if (!el) return;
     el.setPointerCapture(e.pointerId);
-    const move = (x: number, y: number, final: boolean) => {
-      const r = el.getBoundingClientRect();
-      apply(hsv[0], clamp01((x - r.left) / r.width), clamp01(1 - (y - r.top) / r.height), final);
-    };
-    move(e.clientX, e.clientY, false);
-    const onMove = (m: PointerEvent) => move(m.clientX, m.clientY, false);
-    const onUp = (m: PointerEvent) => { move(m.clientX, m.clientY, true); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); };
+    at(e.clientX, e.clientY, false);
+    const onMove = (m: PointerEvent) => at(m.clientX, m.clientY, false);
+    const onUp = (m: PointerEvent) => { at(m.clientX, m.clientY, true); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); };
     el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp);
   };
-  const dragHue = (e: React.PointerEvent) => {
-    const el = hueRef.current; if (!el) return;
-    el.setPointerCapture(e.pointerId);
-    const move = (x: number, final: boolean) => {
-      const r = el.getBoundingClientRect();
-      apply(clamp01((x - r.left) / r.width) * 359.99, hsv[1], hsv[2], final);
-    };
-    move(e.clientX, false);
-    const onMove = (m: PointerEvent) => move(m.clientX, false);
-    const onUp = (m: PointerEvent) => { move(m.clientX, true); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); };
-    el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp);
-  };
+  const dragSquare = (e: React.PointerEvent) => drag(sqRef.current, e, (x, y, final) => {
+    const r = sqRef.current!.getBoundingClientRect();
+    apply(hsv[0], clamp01((x - r.left) / r.width), clamp01(1 - (y - r.top) / r.height), final);
+  });
+  const dragHue = (e: React.PointerEvent) => drag(hueRef.current, e, (x, _y, final) => {
+    const r = hueRef.current!.getBoundingClientRect();
+    apply(clamp01((x - r.left) / r.width) * 359.99, hsv[1], hsv[2], final);
+  });
   const eyedrop = async () => {
     type ED = { open: () => Promise<{ sRGBHex: string }> };
     const Ctor = (window as unknown as { EyeDropper?: new () => ED }).EyeDropper;
@@ -169,57 +166,80 @@ export function ColorInput({ value, onChange, onInput, title, className, style, 
 
   return (
     <>
-      <button ref={btnRef} type="button" className={"colorIn" + (className ? " " + className : "")} title={title}
-        style={{ ...style, background: hex }} disabled={disabled} onClick={show} aria-label={title || "Color"} />
-      {open && (
-        <>
-          <div className="menuBackdrop" onPointerDown={close} />
-          <div className="colorPop" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label="Color"
-            onPointerDown={(e) => e.stopPropagation()}
-            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
-            <div className="colorTop">
-              <div className="colorSq" ref={sqRef} style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hueHex})` }}
-                onPointerDown={dragSquare}>
-                <span className="colorDot" style={{ left: `${hsv[1] * 100}%`, top: `${(1 - hsv[2]) * 100}%` }} />
-              </div>
-              <div className="colorSide">
-                {/* the preview: always the last thing clicked */}
-                <div className="colorPreview" style={{ background: hex }} title="The color you just picked" />
-                <input className="colorHex" value={hexField} spellCheck={false}
-                  onChange={(e) => { const v = e.target.value.trim(); setHexField(v); const h = v.startsWith("#") ? v : "#" + v; if (isHex(h)) pick(h.toLowerCase(), false); }}
-                  onBlur={() => { const h = hexField.startsWith("#") ? hexField : "#" + hexField; if (isHex(h)) pick(h.toLowerCase()); else setHexField(hex); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); close(); } }} />
-                {hasEyedropper && <button type="button" className="colorEye" onClick={eyedrop} title="Pick a color from the screen">Eyedropper</button>}
-              </div>
+      <div className="menuBackdrop" style={{ zIndex: 419 }} onPointerDown={ok} />
+      <div className="colorPop" style={{ left, top }} role="dialog" aria-label="Color"
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }}>
+        <div className="colorTop">
+          <div className="colorSq" ref={sqRef} style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hueHex})` }}
+            onPointerDown={dragSquare}>
+            <span className="colorDot" style={{ left: `${hsv[1] * 100}%`, top: `${(1 - hsv[2]) * 100}%` }} />
+          </div>
+          <div className="colorSide">
+            {/* new color over the old one, for comparing */}
+            <div className="colorCompare" title="New color (top) over the color you started with">
+              <div style={{ background: hex }} />
+              <div style={{ background: start }} />
             </div>
-            <div className="colorHue" ref={hueRef} onPointerDown={dragHue}>
-              <span className="colorHueDot" style={{ left: `${(hsv[0] / 360) * 100}%` }} />
-            </div>
-            <div className="colorLbl">Basic colors</div>
+            <input className="colorHex" value={hexField} spellCheck={false}
+              onChange={(e) => { const v = e.target.value.trim(); setHexField(v); const h = v.startsWith("#") ? v : "#" + v; if (isHex(h)) pick(h.toLowerCase(), false); }}
+              onBlur={() => { const h = hexField.startsWith("#") ? hexField : "#" + hexField; if (isHex(h)) pick(h.toLowerCase()); else setHexField(hex); }}
+              onKeyDown={(e) => { if (e.key === "Enter") ok(); }} />
+            {hasEyedropper && <button type="button" className="colorEye" onClick={eyedrop} title="Pick a color from the screen">Eyedropper</button>}
+          </div>
+        </div>
+        <div className="colorHue" ref={hueRef} onPointerDown={dragHue}>
+          <span className="colorHueDot" style={{ left: `${(hsv[0] / 360) * 100}%` }} />
+        </div>
+        <div className="colorLbl">Basic colors</div>
+        <div className="colorGrid">
+          {BASIC.map((c, i) => (
+            <button key={i} type="button" className={"colorSw" + (c === hex ? " on" : "")} style={{ background: c }} title={c}
+              onClick={() => pick(c)} />
+          ))}
+        </div>
+        {recent.length > 0 && (
+          <>
+            <div className="colorLbl">Recent</div>
             <div className="colorGrid">
-              {BASIC.map((c, i) => (
-                <button key={i} type="button" className={"colorSw" + (c === hex ? " on" : "")} style={{ background: c }} title={c}
+              {recent.map((c) => (
+                <button key={c} type="button" className={"colorSw" + (c === hex ? " on" : "")} style={{ background: c }} title={c}
                   onClick={() => pick(c)} />
               ))}
             </div>
-            {recent.length > 0 && (
-              <>
-                <div className="colorLbl">Recent</div>
-                <div className="colorGrid">
-                  {recent.map((c) => (
-                    <button key={c} type="button" className={"colorSw" + (c === hex ? " on" : "")} style={{ background: c }} title={c}
-                      onClick={() => pick(c)} />
-                  ))}
-                </div>
-              </>
-            )}
-            <div className="colorFoot">
-              <button type="button" onClick={() => { const v = openedWith.current; setOpen(false); onInput?.(ev(v)); if (v !== hex) onChange?.(ev(v)); }}>Cancel</button>
-              <button type="button" className="okBtn" onClick={close}>OK</button>
-            </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+        <div className="colorFoot">
+          <span className="colorHint">Stays open until OK — try colors and compare.</span>
+          <button type="button" onClick={cancel}>Cancel</button>
+          <button type="button" className="okBtn" onClick={ok}>OK</button>
+        </div>
+      </div>
     </>
+  );
+}
+
+/* ---------------- the field ---------------- */
+
+export function ColorInput({ value, onChange, onInput, title, className, style, disabled }: ColorInputProps) {
+  const [live, setLive] = useState<string | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const shown = live ?? (isHex(value || "") ? (value as string).toLowerCase() : null);
+  /* the parent's value catching up ends the field's own live mirror */
+  useEffect(() => { setLive(null); }, [value]);
+  const show = () => {
+    if (disabled || !btnRef.current || !hostOpen) return;
+    hostClose?.();
+    hostOpen({
+      rect: btnRef.current.getBoundingClientRect(),
+      value: shown ?? "#000000",
+      onInput, onChange,
+      onLive: (hex) => setLive(hex),
+    });
+  };
+  return (
+    <button ref={btnRef} type="button" className={"colorIn" + (className ? " " + className : "")} title={title}
+      style={{ ...style, ...(shown ? { background: shown, backgroundImage: "none" } : {}) }}
+      disabled={disabled} onClick={show} aria-label={title || "Color"} />
   );
 }

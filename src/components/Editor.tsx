@@ -46,6 +46,7 @@ import {
   fitBalloonToText, pasteClip,
   printPage, refitLegacyLettering, refreshProjects, reorder, saveProject } from "./editor/ops";
 import { gatherPastBleed } from "./editor/bleedOps";
+import { ColorPickerHost } from "./editor/ColorInput";
 import { useInstallPrompt, useOpenFileBridge, usePinchZoom } from "./editor/usePlatform";
 import { useStartDrag } from "./editor/useStartDrag";
 import { renderInspector } from "./editor/inspector";
@@ -1431,6 +1432,8 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
         />
       )}
       {renderHiddenInputs(ed)}
+      {/* the one color picker every color field opens (see ColorInput) */}
+      <ColorPickerHost />
 
       {/* Tuck Back: traced cutout with live preview */}
       {renderTuckDialog(ed)}
