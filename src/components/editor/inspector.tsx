@@ -15,6 +15,7 @@ import {
   applyBalloonPreset, deleteBalloonPreset, deleteCustomFont, deleteSel,
   duplicateSel, fitBalloonToText, reorder, runInstantAlpha, saveBalloonPreset, setLocked,
 } from "./ops";
+import { ColorInput } from "./ColorInput";
 
 
 export function tsControls(ed: EditorCtx, el: BalloonEl | TextEl) {
@@ -60,14 +61,14 @@ export function tsControls(ed: EditorCtx, el: BalloonEl | TextEl) {
           <option value="right">Right</option><option value="justify">Justify</option>
         </select>
       </Fld>
-      <Fld label="Color"><input type="color" value={ts.fillA}
+      <Fld label="Color"><ColorInput value={ts.fillA}
         onInput={(e) => set({ fillA: (e.target as HTMLInputElement).value }, false)}
         onChange={(e) => set({ fillA: e.target.value })} /></Fld>
       <Fld label="Gradient">
         <span className="pair">
           <input type="checkbox" checked={!!ts.fillB}
             onChange={(e) => set({ fillB: e.target.checked ? "#ff7a00" : null })} />
-          {ts.fillB && <input type="color" value={ts.fillB}
+          {ts.fillB && <ColorInput value={ts.fillB}
             onChange={(e) => set({ fillB: e.target.value })} />}
         </span>
       </Fld>
@@ -75,7 +76,7 @@ export function tsControls(ed: EditorCtx, el: BalloonEl | TextEl) {
         <span className="pair">
           <NumField min={0} max={80} width={52} value={ts.outlineW}
             onLive={(n) => set({ outlineW: n }, false)} onCommit={(n) => set({ outlineW: n })} />
-          <input type="color" value={ts.outlineC} onChange={(e) => set({ outlineC: e.target.value })} />
+          <ColorInput value={ts.outlineC} onChange={(e) => set({ outlineC: e.target.value })} />
         </span>
       </Fld>
       <Fld label="Shadow"><input type="checkbox" checked={ts.shadow} onChange={(e) => set({ shadow: e.target.checked })} /></Fld>
@@ -291,7 +292,7 @@ export function renderInspector(ed: EditorCtx) {
               <NumField min={0} max={30} width={52} value={el.strokeW}
                 onLive={(n) => ed.mutateBalloon((b) => { b.strokeW = n; }, false)}
                 onCommit={(n) => ed.mutateBalloon((b) => { b.strokeW = n; })} />
-              <input type="color" value={el.stroke}
+              <ColorInput value={el.stroke}
                 onChange={(e) => ed.mutateBalloon((b) => { b.stroke = e.target.value; })} />
             </span>
           </Fld>
@@ -368,7 +369,7 @@ export function renderInspector(ed: EditorCtx) {
                 <NumField min={0} max={40} width={52} value={el.borderW}
                   onLive={(n) => ed.mutateArt((b) => { b.borderW = n; }, false)}
                   onCommit={(n) => ed.mutateArt((b) => { b.borderW = n; })} />
-                <input type="color" value={el.borderC}
+                <ColorInput value={el.borderC}
                   onChange={(e) => ed.mutateArt((b) => { b.borderC = e.target.value; })} />
               </span>
             </Fld>

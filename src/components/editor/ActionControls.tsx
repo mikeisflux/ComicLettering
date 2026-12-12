@@ -6,6 +6,7 @@ import { ActionEl } from "@/lib/model";
 import { Slider } from "./chrome";
 import { Fld } from "./textHelpers";
 import { EditorCtx } from "./ctx";
+import { ColorInput } from "./ColorInput";
 
 export function ActionControls({ ed, a, compact }: { ed: EditorCtx; a: ActionEl; compact?: boolean }) {
   const { mutateSel, commit } = ed;
@@ -41,7 +42,7 @@ export function ActionControls({ ed, a, compact }: { ed: EditorCtx; a: ActionEl;
         </Fld>
       )}
       <Fld label="Ink">
-        <input type="color" value={a.color} onChange={(e) => mutateSel<ActionEl>((x) => { x.color = e.target.value; })} />
+        <ColorInput value={a.color} onChange={(e) => mutateSel<ActionEl>((x) => { x.color = e.target.value; })} />
       </Fld>
       <div className="btnRow">
         <button title="Re-roll the hand jitter for a different set of strokes"

@@ -19,6 +19,7 @@ import {
 } from "@/lib/pageAdjust";
 import { renderPageToCanvas } from "@/lib/exportPng";
 import { EditorCtx } from "./ctx";
+import { ColorInput } from "./ColorInput";
 
 const numOf = (v: number | string | undefined, def: number) =>
   typeof v === "number" && Number.isFinite(v) ? v : def;
@@ -579,11 +580,11 @@ function GradientMapPanel({ ed, el }: { ed: EditorCtx; el: AdjustEl }) {
         <>
           <div className="adjRow">
             <label>Shadows color</label>
-            <input type="color" value={String(p.a ?? "#1a1240")} onChange={(e) => set({ a: e.target.value }, true)} />
+            <ColorInput value={String(p.a ?? "#1a1240")} onChange={(e) => set({ a: e.target.value }, true)} />
           </div>
           <div className="adjRow">
             <label>Highlights color</label>
-            <input type="color" value={String(p.b ?? "#ffcf6b")} onChange={(e) => set({ b: e.target.value }, true)} />
+            <ColorInput value={String(p.b ?? "#ffcf6b")} onChange={(e) => set({ b: e.target.value }, true)} />
           </div>
         </>
       )}
@@ -658,7 +659,7 @@ export function renderAdjustDialog(ed: EditorCtx) {
     <div key={spec.key} className="adjRow">
       <label>{spec.label}</label>
       {spec.color ? (
-        <input type="color" value={String(el.params[spec.key] ?? spec.def)}
+        <ColorInput value={String(el.params[spec.key] ?? spec.def)}
           onChange={(e) => set(spec.key, e.target.value, true)} />
       ) : (
         <>

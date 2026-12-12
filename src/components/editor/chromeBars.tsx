@@ -22,6 +22,7 @@ import { gatherPastBleed, selectPastBleed } from "./bleedOps";
 import { setBookCrossbar } from "./bookSettings";
 import { detectPanelsFromArt } from "./panelOps";
 import { newDocument } from "./projectOps";
+import { ColorInput } from "./ColorInput";
 
 /* the menu-bar menus — the only openMenu values that own the menu-bar veil */
 const MENU_NAMES = new Set(["File", "Edit", "View", "Insert", "Format", "Arrange", "Window", "Help"]);
@@ -583,7 +584,7 @@ export function renderFormatBar(ed: EditorCtx) {
           </div>
           <div className="fld" style={{ marginTop: 6 }}>
             <label>Custom</label>
-            <input type="color" title="Custom stroke color" onChange={(e) => applyQuickStroke(ed, e.target.value)} />
+            <ColorInput title="Custom stroke color" onChange={(e) => applyQuickStroke(ed, e.target.value)} />
           </div>
         </div>
       </>)}
@@ -611,7 +612,7 @@ export function renderFormatBar(ed: EditorCtx) {
               </div>
               <div className="fld" style={{ marginTop: 6 }}>
                 <label>Custom</label>
-                <input type="color" title="Custom fill color" onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value })} />
+                <ColorInput title="Custom fill color" onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value })} />
               </div>
             </div>
             <div>
@@ -688,7 +689,7 @@ export function renderFormatBar(ed: EditorCtx) {
           </div>
           <div className="fld" style={{ marginTop: 6 }}>
             <label>Custom</label>
-            <input type="color" onChange={(e) => {
+            <ColorInput onChange={(e) => {
               ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; });
               setShowTextColor(false);
             }} />

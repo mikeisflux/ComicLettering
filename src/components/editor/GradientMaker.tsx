@@ -5,6 +5,7 @@
    multi-tier gradients use, so it feeds fills, lettering and export alike. */
 import { useEffect, useRef, useState } from "react";
 import { GradStop } from "@/lib/model";
+import { ColorInput } from "./ColorInput";
 
 export const CUSTOM_GRADS_KEY = "lmc.gradients";
 
@@ -122,7 +123,7 @@ export function GradientMaker({ initial, onApply, onClose, onSaved }: {
 
         <div className="gmRow">
           <label>Colour
-            <input type="color" value={current[0]}
+            <ColorInput value={current[0]}
               onChange={(e) => setStop(sel, { c: e.target.value })} />
           </label>
           <label>Position

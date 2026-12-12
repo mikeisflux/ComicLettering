@@ -108,7 +108,33 @@ input, select { font: inherit; }
 input[type="number"], select {
   background: #fff; border: 1px solid var(--edge2); border-radius: 4px; padding: 3px 5px;
 }
-input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--edge2); border-radius: 4px; background: #fff; cursor: pointer; }
+input[type="color"], .colorIn { width: 34px; height: 24px; padding: 0; border: 1px solid var(--edge2); border-radius: 4px; background: #fff; cursor: pointer; }
+.colorIn { display: inline-block; vertical-align: middle; box-shadow: inset 0 0 0 1px #ffffff66; }
+.colorIn:disabled { opacity: .4; cursor: default; }
+/* the studio's own colour picker (replaces the OS colour dialog) */
+.colorPop {
+  position: fixed; z-index: 420; width: 292px; padding: 10px; box-sizing: border-box;
+  background: #1b2330; border: 1px solid #33465c; border-radius: 10px; box-shadow: 0 16px 44px #00000073;
+  color: #dbe4ef; font-size: 12px; display: flex; flex-direction: column; gap: 8px; cursor: default;
+  animation: lmcMenuIn .15s ease;
+}
+.colorTop { display: flex; gap: 10px; }
+.colorSq { position: relative; width: 180px; height: 150px; border-radius: 6px; cursor: crosshair; touch-action: none; flex: none; }
+.colorDot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #000a; pointer-events: none; }
+.colorSide { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.colorPreview { height: 64px; border-radius: 6px; border: 1px solid #33465c; }
+.colorHex { width: 100%; box-sizing: border-box; padding: 4px 6px; font: 12.5px ui-monospace, Menlo, monospace; background: #0f151e; color: #e8eef6; border: 1px solid #33465c; border-radius: 5px; }
+.colorEye { padding: 4px 6px; font-size: 11.5px; background: #243142; color: #dbe4ef; border: 1px solid #33465c; border-radius: 5px; cursor: pointer; }
+.colorHue { position: relative; height: 14px; border-radius: 7px; cursor: pointer; touch-action: none;
+  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); }
+.colorHueDot { position: absolute; top: -2px; width: 10px; height: 18px; margin-left: -5px; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 0 0 1px #000a; pointer-events: none; box-sizing: border-box; }
+.colorLbl { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: #8fa3bb; margin-top: 2px; }
+.colorGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.colorSw { height: 22px; border-radius: 4px; border: 1px solid #33465c; cursor: pointer; padding: 0; }
+.colorSw.on { outline: 2px solid #fff; outline-offset: 1px; }
+.colorFoot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+.colorFoot button { padding: 5px 12px; font-size: 12.5px; border-radius: 6px; border: 1px solid #33465c; background: #243142; color: #dbe4ef; cursor: pointer; }
+.colorFoot button.okBtn { background: #2d7be5; border-color: #2d7be5; color: #fff; }
 input[type="range"] { width: 110px; }
 
 /* ---------------- menu bar ---------------- */
