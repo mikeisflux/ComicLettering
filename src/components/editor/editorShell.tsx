@@ -442,6 +442,7 @@ export function renderCanvasArea(ed: EditorCtx, sh: ShellProps) {
           <div
             ref={sh.pageDivRef}
             className="page"
+            data-page-index={ed.pageIndex}
             style={{
               width: page.w, height: page.h,
               transform: `scale(${zoom})`, transformOrigin: "0 0",

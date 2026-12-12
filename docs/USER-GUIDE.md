@@ -91,6 +91,10 @@ Lettering warps two ways: arc/bend controls in the format bar, and the envelope 
 
 Letters take solid colors, two-color and multi-stop gradients, textures and halftones; outlines have their own width and color; brush edges and glows finish the look (the two glow buttons in the format bar open a picker: one for the lettering, one that halos the speech bubble itself) — the Lightning glow adds forked purple bolts crackling off the letter edges, and Soft/Normal/Strong/Blazing sets how far they reach. Nearly 100 ready lettering styles apply from the Styles panel.
 
+### Custom colors and the eyedropper
+
+Every color palette (stroke, fill, text color) ends with **Custom color…**, which opens the studio's own color picker: a spectrum square, hue bar, hex field, basic and recent swatches, and a new-over-old swatch to compare. It stays open until OK, Cancel or Escape so you can try colors. Its **Eyedropper** button picks a color straight off the page: move over the art and the selected lettering or balloon previews that color live, click to keep it, Escape to put the old color back. It samples exactly what you see — artwork, balloon fills, lettering — on both the single-page and spread canvases, in every browser.
+
 ### Stamps
 
 Insert → Stamps… opens a searchable library of ready SFX word art; Import Custom Stamps… adds your own PNGs. A stamp follows the LETTERING rules at the bleed line — right-click an imported image → Clip At Bleed (Stamp) marks it as one.

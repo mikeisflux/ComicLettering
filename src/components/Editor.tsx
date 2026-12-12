@@ -47,6 +47,7 @@ import {
   printPage, refitLegacyLettering, refreshProjects, reorder, saveProject } from "./editor/ops";
 import { gatherPastBleed } from "./editor/bleedOps";
 import { ColorPickerHost } from "./editor/ColorInput";
+import { setEyedropSource } from "./editor/eyedrop";
 import { useInstallPrompt, useOpenFileBridge, usePinchZoom } from "./editor/usePlatform";
 import { useStartDrag } from "./editor/useStartDrag";
 import { renderInspector } from "./editor/inspector";
@@ -500,6 +501,13 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     }
     try { return await pageThumbnail(d.pages[pi], assets, 220, nb); }
     finally { for (const u of temp) { forgetImage(u); URL.revokeObjectURL(u); } }
+  }, []);
+
+  /* the color picker's eyedropper samples the pages through the export
+     renderer; it needs the live book and art map */
+  useEffect(() => {
+    setEyedropSource({ pages: () => docRef.current?.pages ?? [], assets: () => assetsRef.current });
+    return () => setEyedropSource(null);
   }, []);
 
   /* one debounce timer PER PAGE: a single shared timer meant that editing

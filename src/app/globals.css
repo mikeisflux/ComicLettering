@@ -131,7 +131,23 @@ input[type="color"], .colorIn { width: 34px; height: 24px; padding: 0; border: 1
 .colorCompare > div { flex: 1; }
 .colorHint { flex: 1; font-size: 11px; color: #8fa3bb; align-self: center; }
 .colorHex { width: 100%; box-sizing: border-box; padding: 4px 6px; font: 12.5px ui-monospace, Menlo, monospace; background: #0f151e; color: #e8eef6; border: 1px solid #33465c; border-radius: 5px; }
-.colorEye { padding: 4px 6px; font-size: 11.5px; background: #243142; color: #dbe4ef; border: 1px solid #33465c; border-radius: 5px; cursor: pointer; }
+.colorEye { padding: 4px 6px; font-size: 11.5px; background: #243142; color: #dbe4ef; border: 1px solid #33465c; border-radius: 5px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.colorEye:hover { background: #2d3d52; }
+/* while the page eyedropper is armed the popover steps aside so the whole
+   page can be sampled; the layer below keeps it from closing */
+.colorPop.sampling { visibility: hidden; }
+.eyedropLayer { position: fixed; inset: 0; z-index: 460; cursor: crosshair; touch-action: none; }
+.eyedropLoupe {
+  position: fixed; left: 0; top: 0; pointer-events: none; z-index: 461;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px;
+  background: #1b2330; border: 1px solid #33465c; border-radius: 8px; box-shadow: 0 12px 34px #00000073;
+  color: #dbe4ef; font-size: 11.5px; white-space: nowrap;
+}
+.eyedropLoupe canvas { border-radius: 6px; border: 1px solid #33465c; image-rendering: pixelated; image-rendering: crisp-edges; background: #0f151e; }
+.eyedropLoupe .sw { width: 90px; height: 16px; border-radius: 4px; border: 1px solid #33465c; }
+.eyedropLoupe .lbl { font: 12px ui-monospace, Menlo, monospace; }
+.eyedropLoupe .tip { font-size: 10.5px; color: #8fa3bb; }
 .colorHue { position: relative; height: 14px; border-radius: 7px; cursor: pointer; touch-action: none;
   background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); }
 .colorHueDot { position: absolute; top: -2px; width: 10px; height: 18px; margin-left: -5px; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 0 0 1px #000a; pointer-events: none; box-sizing: border-box; }

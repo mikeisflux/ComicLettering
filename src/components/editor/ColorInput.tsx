@@ -20,6 +20,7 @@
    is a #rrggbb, `onInput` fires on every live change (while dragging),
    `onChange` fires on release/pick and when the picker closes. */
 import React, { useEffect, useRef, useState } from "react";
+import { eyedropAvailable, startEyedrop } from "./eyedrop";
 
 type Ev = { target: HTMLInputElement };
 export interface ColorInputProps {
@@ -115,6 +116,12 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
   const [hex, setHex] = useState(start);
   const [hexField, setHexField] = useState(start);
   const [recent] = useState<string[]>(() => loadRecent());
+  /* the page eyedropper hides the popover while it is armed so the whole
+     page is visible to sample; `hexRef` is the live color for its callbacks */
+  const [sampling, setSampling] = useState(false);
+  const hexRef = useRef(start);
+  const stopEyedrop = useRef<(() => void) | null>(null);
+  useEffect(() => () => { stopEyedrop.current?.(); }, []);
   const sqRef = useRef<HTMLDivElement>(null);
   const hueRef = useRef<HTMLDivElement>(null);
   const W = 292, H = 392;
@@ -126,6 +133,7 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
      value all follow the LAST thing clicked; the picker stays open */
   const apply = (h: number, s: number, v: number, final: boolean) => {
     const next = hsvToHex(h, s, v);
+    hexRef.current = next;
     setHsv([h, s, v]); setHex(next); setHexField(next);
     req.onLive?.(next);
     req.onInput?.(ev(next));
@@ -155,19 +163,32 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
     const r = hueRef.current!.getBoundingClientRect();
     apply(clamp01((x - r.left) / r.width) * 359.99, hsv[1], hsv[2], final);
   });
-  const eyedrop = async () => {
+  /* Pick from the page: the color follows the pointer live (so the text or
+     balloon shows the sampled color against the art while aiming), a click
+     keeps it, Escape puts the color from before back */
+  const eyedropPage = () => {
+    const before = hexRef.current;
+    setSampling(true);
+    stopEyedrop.current = startEyedrop({
+      onHover: (c) => { if (c) pick(c, false); },
+      onPick: (c) => { stopEyedrop.current = null; setSampling(false); pick(c, true); },
+      onCancel: () => { stopEyedrop.current = null; setSampling(false); if (hexRef.current !== before) pick(before, true); },
+    });
+  };
+  /* the browser's screen-wide eyedropper, where it exists (Chromium only) */
+  const eyedropScreen = async () => {
     type ED = { open: () => Promise<{ sRGBHex: string }> };
     const Ctor = (window as unknown as { EyeDropper?: new () => ED }).EyeDropper;
     if (!Ctor) return;
     try { const r = await new Ctor().open(); if (isHex(r.sRGBHex)) pick(r.sRGBHex.toLowerCase()); } catch { /* cancelled */ }
   };
-  const hasEyedropper = typeof window !== "undefined" && "EyeDropper" in window;
+  const hasScreenEyedropper = typeof window !== "undefined" && "EyeDropper" in window;
   const hueHex = hsvToHex(hsv[0], 1, 1);
 
   return (
     <>
       <div className="menuBackdrop" style={{ zIndex: 419 }} onPointerDown={ok} />
-      <div className="colorPop" style={{ left, top }} role="dialog" aria-label="Color"
+      <div className={"colorPop" + (sampling ? " sampling" : "")} style={{ left, top }} role="dialog" aria-label="Color"
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }}>
         <div className="colorTop">
@@ -185,7 +206,14 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
               onChange={(e) => { const v = e.target.value.trim(); setHexField(v); const h = v.startsWith("#") ? v : "#" + v; if (isHex(h)) pick(h.toLowerCase(), false); }}
               onBlur={() => { const h = hexField.startsWith("#") ? hexField : "#" + hexField; if (isHex(h)) pick(h.toLowerCase()); else setHexField(hex); }}
               onKeyDown={(e) => { if (e.key === "Enter") ok(); }} />
-            {hasEyedropper && <button type="button" className="colorEye" onClick={eyedrop} title="Pick a color from the screen">Eyedropper</button>}
+            {eyedropAvailable() && (
+              <button type="button" className="colorEye" onClick={eyedropPage}
+                title="Pick a color from the page: move over the art to preview, click to keep it, Esc to cancel">
+                <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden><path fill="currentColor" d="M13.6.9a2 2 0 0 1 2.8 2.8l-1.2 1.2.5.5a1 1 0 0 1-1.4 1.4l-.3-.3-7.3 7.3L3 15l-1.5-.4L1 13l1.2-3.7L9.5 2l-.3-.3A1 1 0 0 1 10.6.3l.5.5zM10.9 3.4 3.9 10.4l-.8 2.5 2.5-.8 7-7z" /></svg>
+                Eyedropper
+              </button>
+            )}
+            {hasScreenEyedropper && <button type="button" className="colorEye" onClick={eyedropScreen} title="Pick a color from anywhere on the screen">Screen…</button>}
           </div>
         </div>
         <div className="colorHue" ref={hueRef} onPointerDown={dragHue}>
