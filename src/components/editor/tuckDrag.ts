@@ -57,7 +57,7 @@ const MIN_STEP = 2.5;
    has no edges the raw hand line is kept — and holding Alt draws freehand. */
 
 interface EdgeField {
-  mag: Float32Array;         // gradient magnitude, normalised 0..1
+  mag: Float32Array;         // gradient magnitude, normalized 0..1
   w: number; h: number;      // field dimensions in pixels
   ex: number; ey: number;    // element origin in page coords
   scale: number;             // field px per page unit

@@ -239,7 +239,7 @@ export function renderMenuBar(ed: EditorCtx) {
         )}
       </div>
     ))}
-    {/* loud install entry point, dead-centre of the menu bar — File →
+    {/* loud install entry point, dead-center of the menu bar — File →
         Install as App… was going unnoticed. Hidden once the studio IS the
         installed app (standalone / the desktop wrapper). */}
     {typeof window !== "undefined" && !ed.appInstalled
@@ -548,7 +548,7 @@ export function renderFormatBar(ed: EditorCtx) {
   } = ed;
   const selTs = selEl && (selEl.type === "balloon" || selEl.type === "text") ? selEl.ts : null;
   /* B/I/U act on highlighted words while editing (shared op — same
-     behaviour from the Format menu and Ctrl+B/I/U). The buttons
+     behavior from the Format menu and Ctrl+B/I/U). The buttons
      preventDefault on mousedown so clicking them doesn't blur the
      contentEditable and collapse the text selection. */
   const emphasis = (kind: "bold" | "italic" | "underline") => toggleSelEmphasis(ed, kind);
@@ -582,9 +582,11 @@ export function renderFormatBar(ed: EditorCtx) {
                 onClick={() => applyQuickStroke(ed, c)} />
             ))}
           </div>
-          <div className="fld" style={{ marginTop: 6 }}>
-            <label>Custom</label>
-            <ColorInput title="Custom stroke color" onChange={(e) => applyQuickStroke(ed, e.target.value)} />
+          <div className="palCustom">
+            <ColorInput title="Custom stroke color — opens the color picker" value={ed.selEl && "stroke" in ed.selEl ? (ed.selEl as { stroke: string }).stroke : undefined}
+              onInput={(e) => applyQuickStroke(ed, e.target.value, true)}
+              onChange={(e) => applyQuickStroke(ed, e.target.value, true)} />
+            <span>Custom color… <small>any color, with picker and eyedropper</small></span>
           </div>
         </div>
       </>)}
@@ -610,9 +612,11 @@ export function renderFormatBar(ed: EditorCtx) {
                     onClick={() => { applyQuickFill(ed, { solidColor: c }); }} />
                 ))}
               </div>
-              <div className="fld" style={{ marginTop: 6 }}>
-                <label>Custom</label>
-                <ColorInput title="Custom fill color" onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value })} />
+              <div className="palCustom">
+                <ColorInput title="Custom fill color — opens the color picker"
+                  onInput={(e) => applyQuickFill(ed, { solidColor: e.target.value }, true)}
+                  onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value }, true)} />
+                <span>Custom color… <small>any color, with picker and eyedropper</small></span>
               </div>
             </div>
             <div>
@@ -687,12 +691,11 @@ export function renderFormatBar(ed: EditorCtx) {
                 }} />
             ))}
           </div>
-          <div className="fld" style={{ marginTop: 6 }}>
-            <label>Custom</label>
-            <ColorInput onChange={(e) => {
-              ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; });
-              setShowTextColor(false);
-            }} />
+          <div className="palCustom">
+            <ColorInput title="Custom text color — opens the color picker" value={selTs?.fillA}
+              onInput={(e) => ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; }, false)}
+              onChange={(e) => ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; })} />
+            <span>Custom color… <small>any color, with picker and eyedropper</small></span>
           </div>
         </div>
       </>)}
@@ -790,7 +793,7 @@ export function renderFormatBar(ed: EditorCtx) {
       </select>
     </span>
 
-    {/* glow: a coloured halo thrown off the lettering */}
+    {/* glow: a colored halo thrown off the lettering */}
     {/* glows: a click opens the picker — one for the lettering, one for the
         bubble's own shape */}
     {renderGlowBtns(ed)}

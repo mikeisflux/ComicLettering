@@ -2,7 +2,7 @@
    AT, not the middle of the page.
 
    Every add path (tray, Insert menu, B/T/L/P shortcuts, word/emoji/SFX
-   stamps, image import, paste) used to spawn at the page's centre. Zoomed
+   stamps, image import, paste) used to spawn at the page's center. Zoomed
    into a corner, the new balloon appeared somewhere off-screen and the
    only way to find it was to zoom back out. The helpers here read the
    scroll container and the page's on-screen rectangle to find the part of
@@ -33,7 +33,7 @@ export function visiblePageRect(ed: Pick<EditorCtx, "areaRef" | "pageDivRef" | "
   return { x, y, w, h };
 }
 
-/* top-left for a w×h element centred in the view. `stagger` nudges
+/* top-left for a w×h element centered in the view. `stagger` nudges
    successive adds so they do not stack exactly, but never out of view;
    the element always stays on the page. */
 export function spawnAt(ed: Parameters<typeof visiblePageRect>[0], w: number, h: number, stagger = 0): { x: number; y: number } {

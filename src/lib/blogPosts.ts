@@ -42,7 +42,7 @@ export const BLOG_POSTS: BlogPost[] = [
       { p: "Pages import artwork in PNG, JPG, WebP, GIF, AVIF, BMP, SVG, TIFF or PDF, and lay out on real comic page sizes with bleed and safe-area guides at print resolution. Finished books export as PNG, JPG or TIFF, as PDF with crop and bleed marks, or as CBZ for digital readers — and a lettering-only export hands transparent overlays back to the artist or production team." },
       { h: "Your pages stay yours" },
       { p: "LetterMyComic uses no generative AI: nothing on the page is generated, and creators' pages are never used to train anything. Full-resolution artwork stays in the creator's browser rather than being pushed through the cloud. Work saves continuously to the browser and to a project library, so a session survives a closed laptop." },
-      { p: "\"Lettering is the last craft step where the story can still be saved or sunk, and it deserved a real tool on the open web,\" said the LetterMyComic team. \"We built the balloon behaviour first — tails, joins, melts, the things letterers actually fight with — and then built a studio around it.\"" },
+      { p: "\"Lettering is the last craft step where the story can still be saved or sunk, and it deserved a real tool on the open web,\" said the LetterMyComic team. \"We built the balloon behavior first — tails, joins, melts, the things letterers actually fight with — and then built a studio around it.\"" },
       { h: "Availability" },
       { p: "LetterMyComic is available now at lettermycomic.com. Creating an account is free and opens the full studio in demo mode; subscriptions unlock saving to the library, printing and print-ready export. Plans and pricing are listed at lettermycomic.com/pricing." },
       { h: "About LetterMyComic" },

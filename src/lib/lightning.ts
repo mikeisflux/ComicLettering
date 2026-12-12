@@ -5,7 +5,7 @@
    from the lettering's own alpha mask: edge pixels are found, a handful are
    picked as seeds, and each seed grows a random walk along the outward
    normal — kinked at every step, forking now and then, thinning to a point.
-   Every bolt is stroked twice: a wide blurred pass in the glow's colour and
+   Every bolt is stroked twice: a wide blurred pass in the glow's color and
    a thin bright core, so it reads as light, not as a drawn line.
 
    The walk is seeded from the text itself, so the editor, the thumbnail
@@ -147,7 +147,7 @@ export function drawBolts(
     }
     ctx.restore();
   };
-  /* a faint haze in the glow's colour, then the fine bright filament */
+  /* a faint haze in the glow's color, then the fine bright filament */
   strokeAll((w) => w * 3, mid, 0.22, unit * 0.03);
   strokeAll((w) => w, core, 0.72, 0);
 }

@@ -13,7 +13,7 @@
    Everything is relative to the traced ring's size (its mean radius R):
    length, gap and weight are fractions of R, so resizing the element
    scales the whole effect proportionally, exactly like a custom balloon's
-   normalised outline. `seed` makes the hand-jitter reproducible. */
+   normalized outline. `seed` makes the hand-jitter reproducible. */
 import type { ActionEl } from "./model";
 
 /* deterministic small PRNG (mulberry32) — same seed, same lines, in the
@@ -112,7 +112,7 @@ export function actionWedges(el: ActionEl): number[][][] {
   const dir = ((el.dir ?? 90) * Math.PI) / 180;
   for (let i = 0; i < count; i++) {
     /* a full ring spaces the strokes round the circle; a fan spaces them
-       across its arc, centred on the direction */
+       across its arc, centered on the direction */
     const base = full
       ? ((i + 0.5) / count) * Math.PI * 2
       : dir - spread / 2 + ((i + 0.5) / count) * spread;
@@ -146,7 +146,7 @@ export function actionPathD(el: ActionEl): string {
 }
 
 /* the box a traced ring (page units) needs so the burst's longest strokes
-   fit inside it — the element's x/y/w/h, and the ring normalised to it */
+   fit inside it — the element's x/y/w/h, and the ring normalized to it */
 export function actionBoxFor(ring: number[][], len = ACTION_DEFAULTS.len, gap = ACTION_DEFAULTS.gap, weight = ACTION_DEFAULTS.weight) {
   const C = centroid(ring);
   const R = ring.reduce((s, p) => s + Math.hypot(p[0] - C[0], p[1] - C[1]), 0) / ring.length;

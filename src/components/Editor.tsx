@@ -281,7 +281,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     setActiveStyleState(name);
     try { localStorage.setItem("lmc.style", name); } catch { /* ignore */ }
   };
-  /* balloons and caption boxes carry their own colourway lists, and the
+  /* balloons and caption boxes carry their own colorway lists, and the
      STYLES panel shows whichever set matches the selection */
   /* Which swatch set the STYLES panel shows. Derived from the selection
      rather than pushed by an effect, so it can never lag a click: a manual
@@ -1002,7 +1002,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
       const local = cx + curOff - s.off;
       if (local >= 0 && local <= d.pages[s.idx].w) return { idx: s.idx, shift: curOff - s.off };
     }
-    /* centred over the gutter: land on the NEAREST page, not the current
+    /* centered over the gutter: land on the NEAREST page, not the current
        one (which could put the new element clipped off its far edge) */
     let best = { idx: pageIndex, shift: 0 }, bestD = Infinity;
     for (const s of spreadLayout) {

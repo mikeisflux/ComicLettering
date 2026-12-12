@@ -1,20 +1,20 @@
-/* Balloon and caption-box colourways — the STYLES panel swatches shown when
+/* Balloon and caption-box colorways — the STYLES panel swatches shown when
    a word balloon or a caption box is selected. Lettering keeps its own list
-   in presets.ts; these describe the SHAPE's fill, outline and ink colour. */
+   in presets.ts; these describe the SHAPE's fill, outline and ink color. */
 import { BalloonEl, FillStyle } from "./model";
 import { LetterStyle, applyLetterStyle, captureLetterStyle } from "./presets";
 
 export interface ShapeStyle {
   name: string;
-  /** flat colour, or [top, bottom] for a vertical gradient */
+  /** flat color, or [top, bottom] for a vertical gradient */
   fill: string | [string, string];
   stroke: string;
   /** outline width in page units at the balloon's natural scale */
   strokeW: number;
-  /** ink colour for the lettering inside — defaults to black */
+  /** ink color for the lettering inside — defaults to black */
   ink?: string;
   /** font key for the lettering inside — saved user styles carry the
-      balloon's font; the built-in colourways leave the target's font alone */
+      balloon's font; the built-in colorways leave the target's font alone */
   font?: string;
   /** transparent body: no fill drawn at all */
   none?: boolean;
@@ -23,8 +23,8 @@ export interface ShapeStyle {
   glowW?: number;
   /** the WHOLE lettering look — glow, brush, outline, shadow, bold, tracking,
       leading — saved user styles carry it so "Save Style" on a balloon
-      reproduces exactly what was on the page; built-in colourways leave it
-      out and only set the ink colour */
+      reproduces exactly what was on the page; built-in colorways leave it
+      out and only set the ink color */
   letter?: LetterStyle;
 }
 
@@ -46,7 +46,7 @@ export function shapeCss(s: ShapeStyle): string {
 /* Read a balloon back into a style — the inverse of applyShapeStyle, for
    "Save Style". A gradient fill comes back as its two stops; anything else
    is treated as flat, since a halftone or a photo fill is a property of that
-   one balloon rather than a colourway worth reusing. */
+   one balloon rather than a colorway worth reusing. */
 export function captureShapeStyle(el: BalloonEl, name: string): ShapeStyle {
   const f = el.fill;
   const fill: string | [string, string] =
@@ -81,13 +81,13 @@ export function applyShapeStyle(el: BalloonEl, s: ShapeStyle) {
   el.ts = {
     ...el.ts,
     fillA: s.ink ?? "#000000", fillB: null, outlineW: 0, shadow: false,
-    /* saved styles carry a font; built-in colourways don't and leave the
+    /* saved styles carry a font; built-in colorways don't and leave the
        target's font untouched */
     ...(s.font ? { font: s.font } : {}),
   };
 }
 
-/* --- word balloons: classic ink-and-colour combinations --- */
+/* --- word balloons: classic ink-and-color combinations --- */
 export const BALLOON_STYLES: ShapeStyle[] = [
   { name: "Classic White",   fill: "#ffffff",                stroke: "#000000", strokeW: 3 },
   { name: "Ice Blue",        fill: "#cfe7f6",                stroke: "#000000", strokeW: 3 },

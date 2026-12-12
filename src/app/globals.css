@@ -110,8 +110,12 @@ input[type="number"], select {
 }
 input[type="color"], .colorIn { width: 34px; height: 24px; padding: 0; border: 1px solid var(--edge2); border-radius: 4px; background: #fff; cursor: pointer; }
 .colorIn { display: inline-block; vertical-align: middle; box-shadow: inset 0 0 0 1px #ffffff66; }
+/* the "Custom color…" row at the foot of a palette: swatch + plain words */
+.palCustom { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.palCustom small { display: block; font-weight: 400; font-size: 11.5px; opacity: .75; }
+.palCustom .colorIn { width: 40px; height: 28px; flex: none; background-image: conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); box-shadow: inset 0 0 0 3px #fff; }
 .colorIn:disabled { opacity: .4; cursor: default; }
-/* the studio's own colour picker (replaces the OS colour dialog) */
+/* the studio's own color picker (replaces the OS color dialog) */
 .colorPop {
   position: fixed; z-index: 420; width: 292px; padding: 10px; box-sizing: border-box;
   background: #1b2330; border: 1px solid #33465c; border-radius: 10px; box-shadow: 0 16px 44px #00000073;
@@ -142,7 +146,7 @@ input[type="range"] { width: 110px; }
   display: flex; align-items: stretch;
   background: #1a222d; border-bottom: 1px solid #0d1117;
   padding: 0 8px; flex: 0 0 auto;
-  position: relative;   /* anchors the centred install button */
+  position: relative;   /* anchors the centered install button */
 }
 .menuWrap { position: relative; }
 .menuTop {
@@ -217,7 +221,7 @@ input[type="range"] { width: 110px; }
    ends up half-clipped at the toolbar's scroll edge, which reads as broken */
 @media (max-width: 2100px) { .tbHint { display: none; } }
 /* the loud install entry point — File → Install as App… goes unnoticed.
-   Dead-centre of the MENU BAR (the File/Edit/View bar), floating above it
+   Dead-center of the MENU BAR (the File/Edit/View bar), floating above it
    so the slim bar keeps its height and the menus keep their places. */
 .installBtn {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -233,7 +237,7 @@ input[type="range"] { width: 110px; }
 /* phones/tablets get the app from /get-the-app (Play Store / home screen);
    this button is the DESKTOP path and only shows there */
 @media (pointer: coarse) { .installBtn { display: none; } }
-/* the long wording only where the bar's centre has room for it */
+/* the long wording only where the bar's center has room for it */
 @media (max-width: 1500px) { .installBtn .ibLong { display: none; } }
 
 /* ---------------- format bar ---------------- */
@@ -389,7 +393,7 @@ input[type="range"] { width: 110px; }
 .styleTabs button:hover { background: #e2e6ec; }
 .styleTabs button.on { background: #fff; color: #000; font-weight: 600; }
 
-/* balloon / caption swatches: a filled shape with the ink colour on it */
+/* balloon / caption swatches: a filled shape with the ink color on it */
 .styleBtn.shapeSwatchBtn { padding: 3px 2px; }
 .shapeSw {
   display: flex !important; align-items: center; justify-content: center;
@@ -1292,7 +1296,7 @@ form.setupDlg { margin: 0; }
 .trayBtn span { font-size: 9.5px; color: var(--dim); }
 .traySep { width: 1px; background: var(--edge2); margin: 3px 5px; }
 /* One line, always. Given a narrow window this wrapped to a dozen lines and
-   the tray grew to swallow a third of the app — the empty grey band under
+   the tray grew to swallow a third of the app — the empty gray band under
    the balloon picker was this text, not a layout gap. */
 .statusbar {
   align-self: center; color: var(--dim); font-size: 11px; text-align: right;
@@ -1393,7 +1397,7 @@ form.setupDlg { margin: 0; }
   /* dropdowns span the screen under the bar — the right-hand menus
      (Window, Help) used to open off the right edge */
   .menuDrop { position: fixed; left: 8px; right: 8px; top: 34px; width: auto; min-width: 0; z-index: 180; }
-  /* the colour popups likewise (their swatch sits right of centre) */
+  /* the color popups likewise (their swatch sits right of center) */
   .fillPop { position: fixed; left: 8px; right: 8px; top: 96px; width: auto; z-index: 170; }
   /* iOS zooms the page when a field under 16px gets focus, and the canvas
      (touch-action: none) then cannot be pinched back */
@@ -1621,7 +1625,7 @@ kbd.k {
   .toolbar { flex-wrap: wrap; overflow-x: visible; overflow-y: visible; row-gap: 2px; }
   .toolbar .tbSpacer { flex: 0 1 8px; }
 }
-/* the install button sits centred over the menu bar and covered Help /
+/* the install button sits centered over the menu bar and covered Help /
    Window below ~1040px — park it at the right end instead */
 @media (max-width: 1100px) {
   .installBtn { position: static; transform: none; margin: 2px 0 2px auto; align-self: center; }

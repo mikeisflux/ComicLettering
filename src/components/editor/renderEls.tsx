@@ -312,7 +312,7 @@ export function renderEl(ed: EditorCtx, el: El) {
     /* artwork pan/zoom inside the frame. The oversized box (z×) with a
        matching object-position reproduces the canvas renderer's math
        exactly without needing the picture's natural size; absent pan keeps
-       the untouched `.cover` class — the original centred crop. */
+       the untouched `.cover` class — the original centered crop. */
     const pan = el.pan;
     const panSt: CSSProperties | undefined = pan ? (() => {
       const z = Math.max(1, pan.z ?? 1);
@@ -666,7 +666,7 @@ export function renderOverlay(ed: EditorCtx) {
     };
   })();
   /* A point in this overlay's local frame → where it visually appears.
-     The overlay may be ROTATED (CSS transform about the element centre), so
+     The overlay may be ROTATED (CSS transform about the element center), so
      the crossing test uses the point's true PAGE position, and the carry
      displacement — a page-space translation — is rotated back into the
      overlay's local frame before it is applied. */
@@ -688,7 +688,7 @@ export function renderOverlay(ed: EditorCtx) {
       style={{
         left: bx * z, top: by * z, width: bw * z, height: bh * z,
         transform: el.rot ? `rotate(${el.rot}deg)` : undefined,
-        /* the element rotates about ITS box centre — when the overlay is the
+        /* the element rotates about ITS box center — when the overlay is the
            smaller ink rect, rotate it about that same point or the two drift */
         transformOrigin: el.rot
           ? `${(el.x + el.w / 2 - bx) * z}px ${(el.y + el.h / 2 - by) * z}px`

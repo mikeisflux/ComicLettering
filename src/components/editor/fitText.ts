@@ -102,14 +102,14 @@ function planOvalWrap(el: BalloonEl): number | null {
   return bestW;
 }
 
-/* distance from the balloon's centre to its (elliptical) edge along `dir` */
+/* distance from the balloon's center to its (elliptical) edge along `dir` */
 function edgeDist(w: number, h: number, dir: number[]): number {
   const rx = w / 2, ry = h / 2;
   const d = Math.hypot(dir[0] / rx, dir[1] / ry);
   return d > 0 ? 1 / d : Math.min(rx, ry);
 }
 
-/* The tail is stored as an offset from the centre, so a balloon that
+/* The tail is stored as an offset from the center, so a balloon that
    shrinks to its words would keep its tip where the big balloon left it —
    a tail three balloons long after a script import. On a resize the tail's
    reach past the body scales with the balloon (shrinking it when the
@@ -210,7 +210,7 @@ export function fitBalloonToText(ed: EditorCtx) {
         newH = clamp(Math.round((lineH + ts.size * 0.4) * textStretch(ts)), 24, page.h);
       }
     }
-    /* keep each item centred where it was while it resizes */
+    /* keep each item centered where it was while it resizes */
     const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
     el.w = newW; el.h = newH;
     el.x = Math.round(cx - newW / 2);

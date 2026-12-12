@@ -69,7 +69,7 @@ export interface EditorCtx {
   panelImageTarget: React.RefObject<string | null>;
   aidRef: React.RefObject<number>;
   activeStyleRef: React.RefObject<string>;
-  /* balloon / caption-box colourway names for newly created shapes */
+  /* balloon / caption-box colorway names for newly created shapes */
   activeShapeRef: React.RefObject<{ balloon: string; box: string }>;
   styleClipRef: React.RefObject<StyleClip | null>;
   /* the last highlighted word-range while editing lettering, as character

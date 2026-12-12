@@ -73,7 +73,7 @@ export function GradientMaker({ initial, onApply, onClose, onSaved }: {
   const addStop = (e: React.MouseEvent) => {
     const p = posFromEvent(e.clientX);
     setStops((old) => {
-      /* new stop takes the colour the ramp already shows there, so adding one
+      /* new stop takes the color the ramp already shows there, so adding one
          never changes how the gradient looks — only what you can steer */
       const sorted = [...old].sort((a, b) => a[1] - b[1]);
       const after = sorted.find((s) => s[1] >= p) ?? sorted[sorted.length - 1];
@@ -122,7 +122,7 @@ export function GradientMaker({ initial, onApply, onClose, onSaved }: {
         </div>
 
         <div className="gmRow">
-          <label>Colour
+          <label>Color
             <ColorInput value={current[0]}
               onChange={(e) => setStop(sel, { c: e.target.value })} />
           </label>

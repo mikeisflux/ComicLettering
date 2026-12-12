@@ -12,14 +12,14 @@ export interface InkFractions { x0: number; y0: number; x1: number; y1: number }
 
 /* Ink bounds of a lettering element, as FRACTIONS of its box. The layout box
    is often larger than the letters themselves — arc warps lay glyphs out from
-   the centre, and a one-axis resize widens the box while the font size (which
+   the center, and a one-axis resize widens the box while the font size (which
    follows the SMALLER ratio) stays put — so the manipulation box hugs the
    measured ink instead of the box. Returns null when the box already fits. */
 export function textInkFractions(el: TextEl): InkFractions | null {
   if (!el.text || !el.text.trim() || el.w < 2 || el.h < 2) return null;
   const ts = el.ts;
   const st = textStretch(ts);       // the block is laid out at h/st and scaled up
-  const pad = ts.outlineW / 2 + 2; // centred text-stroke spills half out, plus a hair
+  const pad = ts.outlineW / 2 + 2; // centered text-stroke spills half out, plus a hair
   if (el.warp) {
     /* arc-warped SFX: replicate the render layout and take the extents of the
        rotated per-glyph boxes */
@@ -52,7 +52,7 @@ export function textInkFractions(el: TextEl): InkFractions | null {
       x1: (x1 + pad) / el.w, y1: (y1 + pad) / el.h,
     };
   }
-  /* straight lettering: the block is centred vertically (the .txt flex column)
+  /* straight lettering: the block is centered vertically (the .txt flex column)
      and placed horizontally by ts.align inside the box */
   const m = measureBlock(ts, el.text, el.w);
   if (m.w < 1 || m.h < 1) return null;
@@ -102,7 +102,7 @@ export function warpInkBounds(el: TextEl, env: Warp): InkFractions {
 /* The rect the SELECTION HANDLES sit on, in the element's local px frame —
    env-warped, arc-warped and straight lettering all resolve to the same rect
    the overlay uses, falling back to the full box when the box is snug.
-   Mirrored for flips, since the ink renders flipped about the box centre. */
+   Mirrored for flips, since the ink renders flipped about the box center. */
 export function selectionInkRect(el: TextEl): { x0: number; y0: number; x1: number; y1: number } {
   const env = isWarped(el.ts.env as Warp) ? (el.ts.env as Warp) : null;
   const f = env ? warpInkBounds(el, env) : textInkFractions(el);

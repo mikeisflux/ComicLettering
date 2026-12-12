@@ -1,12 +1,12 @@
 "use client";
-/* The studio's own colour picker — a drop-in for <input type="color">.
+/* The studio's own color picker — a drop-in for <input type="color">.
 
-   The browser's native colour field opens the OPERATING SYSTEM's dialog
+   The browser's native color field opens the OPERATING SYSTEM's dialog
    (on Windows the old GDI one), whose preview box ignores clicks in the
    spectrum until the brightness slider is moved, and which looks and
    behaves differently on Windows, macOS, Android and iOS. This popover is
    the same everywhere: the big preview is ALWAYS the last thing clicked —
-   a basic swatch, a recent colour, a point in the spectrum, the hue bar,
+   a basic swatch, a recent color, a point in the spectrum, the hue bar,
    a typed hex — and the change lands live.
 
    Same contract as the native input so call sites do not change: `value`
@@ -126,7 +126,7 @@ export function ColorInput({ value, onChange, onInput, title, className, style, 
   const pick = (c: string, final = true) => {
     const [r, g, b] = hexToRgb(c);
     const [h, s, v] = rgbToHsv(r, g, b);
-    /* keep the hue when picking a grey, so the square does not jump */
+    /* keep the hue when picking a gray, so the square does not jump */
     apply(s === 0 ? hsv[0] : h, s, v, final);
   };
   const close = () => {
@@ -170,11 +170,11 @@ export function ColorInput({ value, onChange, onInput, title, className, style, 
   return (
     <>
       <button ref={btnRef} type="button" className={"colorIn" + (className ? " " + className : "")} title={title}
-        style={{ ...style, background: hex }} disabled={disabled} onClick={show} aria-label={title || "Colour"} />
+        style={{ ...style, background: hex }} disabled={disabled} onClick={show} aria-label={title || "Color"} />
       {open && (
         <>
           <div className="menuBackdrop" onPointerDown={close} />
-          <div className="colorPop" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label="Colour"
+          <div className="colorPop" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label="Color"
             onPointerDown={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
             <div className="colorTop">
@@ -184,18 +184,18 @@ export function ColorInput({ value, onChange, onInput, title, className, style, 
               </div>
               <div className="colorSide">
                 {/* the preview: always the last thing clicked */}
-                <div className="colorPreview" style={{ background: hex }} title="The colour you just picked" />
+                <div className="colorPreview" style={{ background: hex }} title="The color you just picked" />
                 <input className="colorHex" value={hexField} spellCheck={false}
                   onChange={(e) => { const v = e.target.value.trim(); setHexField(v); const h = v.startsWith("#") ? v : "#" + v; if (isHex(h)) pick(h.toLowerCase(), false); }}
                   onBlur={() => { const h = hexField.startsWith("#") ? hexField : "#" + hexField; if (isHex(h)) pick(h.toLowerCase()); else setHexField(hex); }}
                   onKeyDown={(e) => { if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); close(); } }} />
-                {hasEyedropper && <button type="button" className="colorEye" onClick={eyedrop} title="Pick a colour from the screen">Eyedropper</button>}
+                {hasEyedropper && <button type="button" className="colorEye" onClick={eyedrop} title="Pick a color from the screen">Eyedropper</button>}
               </div>
             </div>
             <div className="colorHue" ref={hueRef} onPointerDown={dragHue}>
               <span className="colorHueDot" style={{ left: `${(hsv[0] / 360) * 100}%` }} />
             </div>
-            <div className="colorLbl">Basic colours</div>
+            <div className="colorLbl">Basic colors</div>
             <div className="colorGrid">
               {BASIC.map((c, i) => (
                 <button key={i} type="button" className={"colorSw" + (c === hex ? " on" : "")} style={{ background: c }} title={c}

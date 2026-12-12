@@ -33,13 +33,13 @@ View → Single Page View shows one page at a time. Two-Page Spread View puts bo
 
 ## Pages, paper and guides
 
-File → Page Setup… picks the paper: standard comic (6.625×10.25 with a 0.125in bleed, the default), manga sizes, US and international paper, or custom dimensions — all at print resolution. The page size is the trim, where the blade lands; the bleed is added outside it on every edge, so the sheet in the file (and the PDF page) is page + 2 × bleed. Changing the sheet keeps the content centred. View → Show Safe Area draws the trim (bleed line) and safe-area guides.
+File → Page Setup… picks the paper: standard comic (6.625×10.25 with a 0.125in bleed, the default), manga sizes, US and international paper, or custom dimensions — all at print resolution. The page size is the trim, where the blade lands; the bleed is added outside it on every edge, so the sheet in the file (and the PDF page) is page + 2 × bleed. Changing the sheet keeps the content centered. View → Show Safe Area draws the trim (bleed line) and safe-area guides.
 
 Insert → New Page adds pages (the toolbar and filmstrip can too); Duplicate Page copies one wholesale, and pages reorder from the filmstrip. Right-click any page thumbnail in the Pages panel for a menu that acts on that page: go to it, add a page before or after, duplicate, move up or down, or delete it (Undo brings a deleted page back).
 
 File → Export Lettering & Styles… writes a .lmc of the book WITHOUT its page art: balloons, captions, lettering, action lines, panel frames (as empty masks), stamps, Tuck Back cutouts and the book's saved styles — small enough to email, and it opens like any project file. File → Import Lettering & Styles… merges such a file onto the open book, page for page (pages are added as needed), and adds its saved styles by name; the art already here is left alone. A PDF export is the full sheet with its bleed, no crop marks unless you tick them, at exactly the page size in Page Setup: the PDF's MediaBox is the sheet, its TrimBox the trim inside it, so a layout app set up at either sheet or trim size places the pages without a size mismatch. Edit → Lock Art All Pages locks every picture and art-filled panel frame on every page in one go, so the art never slides under a drag while you letter. Edit → Clear Art… strips the page art from every page — locked or not, after a confirmation — and keeps everything else, so a lettered book can be re-used on new art.
 
-Import Art Pages… (File or Insert menu) takes a whole folder of page scans at once. The number in each file name decides its page — page03.png, SW3_07.jpg, 012.tif, P2-_7.png — so files land on pages 3, 7 and 12, and the book grows to hold them. The numbers are read across the whole batch: the digit run that changes from file to file is the page, and a run that is the same in every name (a series or issue code like P2- or SW3_) is just a prefix; files without a number follow in name order. Each picture is scaled so its left and right edges meet the page's exactly and centred vertically (a taller scan overhangs into the bleed), placed behind any lettering already on the page.
+Import Art Pages… (File or Insert menu) takes a whole folder of page scans at once. The number in each file name decides its page — page03.png, SW3_07.jpg, 012.tif, P2-_7.png — so files land on pages 3, 7 and 12, and the book grows to hold them. The numbers are read across the whole batch: the digit run that changes from file to file is the page, and a run that is the same in every name (a series or issue code like P2- or SW3_) is just a prefix; files without a number follow in name order. Each picture is scaled so its left and right edges meet the page's exactly and centered vertically (a taller scan overhangs into the bleed), placed behind any lettering already on the page.
 
 ## Panels and artwork
 
@@ -55,7 +55,7 @@ Import photos and artwork in PNG, JPG, WebP, GIF, AVIF, BMP, SVG, TIFF or PDF �
 
 ### Position the picture in its frame
 
-A filled panel crops the art to fit automatically, centred. To choose which part shows: select the panel and open Inspector → Picture in frame — the Across and Down sliders pan the crop, Zoom punches in tighter (up to 3×), and Reset position returns to the automatic centre. Faster by hand: hold Alt and drag the panel and the PICTURE slides inside the frame instead of the frame moving. Both are also one right-click away: Position Picture In Frame… in the context menu. The same controls appear on plain image elements, and everything pans identically in exports and print.
+A filled panel crops the art to fit automatically, centered. To choose which part shows: select the panel and open Inspector → Picture in frame — the Across and Down sliders pan the crop, Zoom punches in tighter (up to 3×), and Reset position returns to the automatic center. Faster by hand: hold Alt and drag the panel and the PICTURE slides inside the frame instead of the frame moving. Both are also one right-click away: Position Picture In Frame… in the context menu. The same controls appear on plain image elements, and everything pans identically in exports and print.
 
 Page art is the ONLY thing allowed past the bleed line — balloons, text and stamps clip hard at the trim (see The bleed line below).
 
@@ -77,7 +77,7 @@ The Sketch tool on the toolbar lets you draw a balloon outline by hand in one st
 
 ### Styles and presets
 
-The Styles panel applies whole colourways; right-click → Save Style captures a balloon's look (or a lettering style) for reuse book-wide, and saved balloon presets restore shape + style together.
+The Styles panel applies whole colorways; right-click → Save Style captures a balloon's look (or a lettering style) for reuse book-wide, and saved balloon presets restore shape + style together.
 
 ## Text and display lettering
 
@@ -89,7 +89,7 @@ Lettering warps two ways: arc/bend controls in the format bar, and the envelope 
 
 ### Fills, outlines, glows
 
-Letters take solid colours, two-colour and multi-stop gradients, textures and halftones; outlines have their own width and colour; brush edges and glows finish the look (the two glow buttons in the format bar open a picker: one for the lettering, one that haloes the speech bubble itself) — the Lightning glow adds forked purple bolts crackling off the letter edges, and Soft/Normal/Strong/Blazing sets how far they reach. Nearly 100 ready lettering styles apply from the Styles panel.
+Letters take solid colors, two-color and multi-stop gradients, textures and halftones; outlines have their own width and color; brush edges and glows finish the look (the two glow buttons in the format bar open a picker: one for the lettering, one that halos the speech bubble itself) — the Lightning glow adds forked purple bolts crackling off the letter edges, and Soft/Normal/Strong/Blazing sets how far they reach. Nearly 100 ready lettering styles apply from the Styles panel.
 
 ### Stamps
 
@@ -100,7 +100,7 @@ Insert → Stamps… opens a searchable library of ready SFX word art; Import Cu
 Instaction draws hand-inked action lines around any object on the page. Click the toolbar's Instaction button (or Arrange → Instaction…), then draw around the object — the same magnetic lasso as Tuck Back, so the line snaps to the art's edges; hold Alt for freehand, or press-and-hold the Tuck Back button to switch to the pen. When the loop closes, a burst of strokes appears around the outline and the Inspector opens.
 
 - Burst sends tapered strokes outward from the object; Focus runs lines in from the box edges and tapers them to a point at the object (the manga focus-line look).
-- Lines, Length, Gap, Weight and Jitter shape the burst; Spread and Direction turn the ring into a fan pointing one way; Ink sets its colour; Shuffle re-rolls the hand jitter for a fresh set. With the lines selected, press and hold the toolbar's Instaction button (or right-click it) for the same controls in a popup, without opening the Inspector.
+- Lines, Length, Gap, Weight and Jitter shape the burst; Spread and Direction turn the ring into a fan pointing one way; Ink sets its color; Shuffle re-rolls the hand jitter for a fresh set. With the lines selected, press and hold the toolbar's Instaction button (or right-click it) for the same controls in a popup, without opening the Inspector.
 - Resize the box to grow or shrink the whole effect — the strokes scale with it. The lines count as page art: they may run into the bleed and export at full resolution in every format.
 
 ## Tuck Back: lettering behind the art
@@ -161,7 +161,7 @@ File → Install as App… installs the studio as a real app (Add to Home Screen
 - Selecting — Ctrl+A select all · Ctrl+Shift+A deselect · Ctrl+click add/remove one · Tab / Shift+Tab step through · Esc deselect or finish editing
 - Adding — B balloon · T text · L lettering · P panel
 - Editing — Ctrl+Z / Ctrl+Y undo, redo · Ctrl+D duplicate · Ctrl+C/X/V copy, cut, paste · Del delete · Ctrl+L lock, Ctrl+Shift+L unlock
-- Arranging — Ctrl+[ / Ctrl+] centre horizontally / vertically · Ctrl+Shift+] to front, Ctrl+Shift+[ to back · Ctrl+\ fit balloon to text
+- Arranging — Ctrl+[ / Ctrl+] center horizontally / vertically · Ctrl+Shift+] to front, Ctrl+Shift+[ to back · Ctrl+\ fit balloon to text
 - While dragging — Shift keeps proportions resizing and snaps 15° rotating · Alt ignores snapping
 - Text — double-click to edit · Ctrl+B / Ctrl+I bold or italic the selected words
 - Pages & view — PageUp / PageDown pages · Ctrl+Shift+N duplicate page · Ctrl+= / Ctrl+- zoom · Ctrl+0 fit

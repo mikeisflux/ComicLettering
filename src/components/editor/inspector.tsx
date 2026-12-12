@@ -96,8 +96,8 @@ const FADE_DIR_GLYPH: Record<FadeDir, string> = {
 };
 
 /* each adjustment tool's tile icon — small 24×24 glyphs in the spirit of
-   the Photoshop adjustments panel, with a touch of colour where the tool
-   is about colour */
+   the Photoshop adjustments panel, with a touch of color where the tool
+   is about color */
 const ADJ_ICONS: Record<AdjustKind, React.ReactNode> = {
   colorvib: (
     <svg viewBox="0 0 24 24"><path d="M12 4 L20 19 H4 Z" fill="none" stroke="currentColor" strokeWidth={1.8} />
@@ -444,7 +444,7 @@ export function renderInspector(ed: EditorCtx) {
               </div>
             )}
           </div>
-          {/* reposition the artwork inside its frame — the cover-crop centres
+          {/* reposition the artwork inside its frame — the cover-crop centers
               by default and can cut off the top/bottom of tall art (a user
               request). Sliders here; Alt-drag on the panel does the same. */}
           {el.img && (

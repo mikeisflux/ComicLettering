@@ -158,7 +158,7 @@ export function useEditorKeys(deps: EditorKeyDeps) {
       if (mod && e.key.toLowerCase() === "p") { e.preventDefault(); fns.printPage(); return; }
       if (mod && e.key.toLowerCase() === "e") { e.preventDefault(); if (!demo) setShowExport(true); return; }
       if (mod && e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); fns.duplicatePage(); return; }
-      /* Ctrl+Shift+G: gather everything touching the bleed line to the page centre */
+      /* Ctrl+Shift+G: gather everything touching the bleed line to the page center */
       if (mod && e.shiftKey && e.key.toLowerCase() === "g") { e.preventDefault(); fns.gatherPastBleed(); return; }
       /* page navigation */
       if (!mod && (e.key === "PageDown" || e.key === "PageUp")) {

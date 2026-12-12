@@ -27,7 +27,7 @@ export interface ActionDeps {
 
 /* Trim Up: the selected burst loses every stroke the loop touches. The
    loop is drawn in page coordinates; the element may be rotated/flipped,
-   so it is mapped into the element's own space and stored normalised. */
+   so it is mapped into the element's own space and stored normalized. */
 export function trimActionLines(d: ActionDeps & { selId: string | null }, ringIn: number[][]) {
   const doc = d.docRef.current!;
   const page = doc.pages[d.pageIndexRef.current];

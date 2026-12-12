@@ -37,7 +37,7 @@ export async function detectPanelsFromArt(ed: EditorCtx, imgId?: string) {
     return;
   }
   /* map artwork-fraction rects through the image's placement (position,
-     scale, flips, rotation about the image centre) */
+     scale, flips, rotation about the image center) */
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
   const a = deg2rad(el.rot || 0), cos = Math.cos(a), sin = Math.sin(a);
   const made = found.map((r) => {

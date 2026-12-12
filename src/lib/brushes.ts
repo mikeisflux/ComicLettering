@@ -2,7 +2,7 @@
    a chalk stick, a drying brush or a spatter pen does on paper.
 
    A brush is a MASK, not a fill: the tile is opaque where ink stays and clear
-   where the paper shows through, so it works over any colour, gradient or
+   where the paper shows through, so it works over any color, gradient or
    outline the lettering already has. The DOM editor applies it with
    mask-image; the canvas exporter punches the same tile out of the drawn
    glyphs, so the two stay identical.

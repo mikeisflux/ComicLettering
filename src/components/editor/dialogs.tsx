@@ -851,10 +851,10 @@ const SHORTCUTS: { group: string; rows: [string[], string][] }[] = [
     [["←", "↑", "→", "↓"], "Nudge 1px (Shift = 10px)"],
     [["Ctrl", "F"], "Find & replace"],
     [["Ctrl", "L"], "Lock"], [["Ctrl", "Shift", "L"], "Unlock"],
-    [["Ctrl", "["], "Centre across"], [["Ctrl", "]"], "Centre down"],
+    [["Ctrl", "["], "Center across"], [["Ctrl", "]"], "Center down"],
     [["Ctrl", "\\"], "Fit balloons & text to their text (nothing selected = the whole page)"],
     [["Ctrl", "Shift", "["], "Send to back"], [["Ctrl", "Shift", "]"], "Bring to front"],
-    [["Ctrl", "Shift", "G"], "Gather everything touching the bleed line to the page centre"],
+    [["Ctrl", "Shift", "G"], "Gather everything touching the bleed line to the page center"],
   ]},
   { group: "While dragging", rows: [
     [["Shift"], "Keep proportions · snap 15° rotating"],

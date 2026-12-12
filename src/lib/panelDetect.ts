@@ -1,13 +1,13 @@
 /* Auto panel detection: find the panel grid drawn into a page of comic art.
    Pure client-side image analysis — no network, no models. Works on the
    classic structure of a lettered page: panels separated by gutters of a
-   near-uniform colour (usually white, sometimes black).
+   near-uniform color (usually white, sometimes black).
 
-   Method: recursive X-Y cut. Estimate the gutter colour from the artwork's
+   Method: recursive X-Y cut. Estimate the gutter color from the artwork's
    border ring, then repeatedly split the page along full-width rows (then
-   full-height columns) that are almost entirely gutter-coloured. Regions
+   full-height columns) that are almost entirely gutter-colored. Regions
    that cannot be split any further are panels; each is trimmed of the
-   gutter margin that surrounds it. Returns rects normalised 0..1 to the
+   gutter margin that surrounds it. Returns rects normalized 0..1 to the
    artwork so callers can map them through however the art is placed. */
 
 export interface DetectedPanel { x: number; y: number; w: number; h: number }
@@ -54,8 +54,8 @@ export function detectPanels(img: HTMLImageElement | HTMLCanvasElement): Detecte
 /* panels on roughly the same tier sort left-to-right, tiers top-to-bottom */
 const rowBand = (r: Region, h: number) => Math.round(r.y0 / (h * 0.08));
 
-/* median colour of the border ring — comic gutters run to the page edge
-   far more often than any single artwork colour does */
+/* median color of the border ring — comic gutters run to the page edge
+   far more often than any single artwork color does */
 function gutterColor(d: Uint8ClampedArray, w: number, h: number): [number, number, number] {
   const rs: number[] = [], gs: number[] = [], bs: number[] = [];
   const ring = Math.max(2, Math.round(Math.min(w, h) * 0.01));

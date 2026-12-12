@@ -25,7 +25,7 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
      masked to the outside of that union — so two glowing bubbles that melt
      together wear one halo, with nothing painted across the seam. */
   const halo = el.glow && el.glow !== "none" ? glowFilter(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : "";
-  /* melt (overlapping join): the two same-colour bodies union on their own —
+  /* melt (overlapping join): the two same-color bodies union on their own —
      we must NOT fill the partner over this SVG (that painted over the
      partner's own text). Instead mask THIS balloon's outline so its seam
      inside the partner vanishes; the partner's seam inside us is already
@@ -199,7 +199,7 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
           strokeLinejoin="round" strokeLinecap="round" />
       )}
       {wedge && (
-        /* partner's speaker-tail wedge ON TOP of the band: same fill colour
+        /* partner's speaker-tail wedge ON TOP of the band: same fill color
            (or the shared gradient) + its two inked sides. Clipped to the
            wedge, so the band's opening into the partner body is untouched. */
         <g clipPath={`url(#${wid})`}>

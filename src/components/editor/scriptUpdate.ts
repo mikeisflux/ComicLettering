@@ -74,7 +74,7 @@ function align(items: ScriptItem[], els: (BalloonEl | TextEl)[]): Map<number, nu
   return out;
 }
 
-/* grow a lettering block for new words, keeping its centre */
+/* grow a lettering block for new words, keeping its center */
 function growText(el: TextEl, pageW: number) {
   const probe = JSON.parse(JSON.stringify(el)) as TextEl;
   sizeTextToContent(probe, pageW);

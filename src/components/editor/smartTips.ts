@@ -26,7 +26,7 @@ const TIPS: { tip: SmartTip; when: (c: TipContext) => boolean }[] = [
     tip: {
       id: "tail-aim",
       title: "Aim the tail at the head",
-      text: "A tail points at the speaker's head — never the shoulder or feet — and should look like it grows from the balloon's centre. Drag the orange dot to aim it; the red dot bends the tail, and double-clicking it shows a tilt axis.",
+      text: "A tail points at the speaker's head — never the shoulder or feet — and should look like it grows from the balloon's center. Drag the orange dot to aim it; the red dot bends the tail, and double-clicking it shows a tilt axis.",
     },
     when: (c) => c.selType === "balloon" && c.selHasTail && !c.editing,
   },
@@ -42,7 +42,7 @@ const TIPS: { tip: SmartTip; when: (c: TipContext) => boolean }[] = [
     tip: {
       id: "import-art-pages",
       title: "A whole book of art in one go",
-      text: "File → Import Art Pages… takes every page scan at once: the number in each file name (page03, 07, 012, P2-_7) decides its page — read across the whole batch, so a series prefix like P2- is not mistaken for a page, pages are added as needed, and each picture is fitted edge to edge and centred.",
+      text: "File → Import Art Pages… takes every page scan at once: the number in each file name (page03, 07, 012, P2-_7) decides its page — read across the whole batch, so a series prefix like P2- is not mistaken for a page, pages are added as needed, and each picture is fitted edge to edge and centered.",
     },
     when: (c) => c.pageCount >= 2 && c.artCount === 0,
   },

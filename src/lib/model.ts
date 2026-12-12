@@ -190,7 +190,7 @@ export interface TextStyle {
   caps: boolean;
   /* dry-media brush texture masked over the letterforms (see lib/brushes) */
   brush?: string;
-  /* coloured halo thrown off the letterforms (see lib/glows) */
+  /* colored halo thrown off the letterforms (see lib/glows) */
   glow?: string;
   glowW?: number;
   /* envelope warp control points, in units of the element box (see lib/warp) */
@@ -392,10 +392,10 @@ export function fadeMaskCss(fade?: Fade): string | undefined {
 
 /* How artwork sits inside its frame's cover-crop. x/y pick WHICH part of
    the picture shows when it overflows the frame: 0 = left/top edge flush,
-   0.5 = centred (the default — identical to the pre-pan rendering), 1 =
+   0.5 = centered (the default — identical to the pre-pan rendering), 1 =
    right/bottom edge flush. z zooms IN past the cover fit (≥1); the pan
    then chooses the visible window of the enlarged picture. Absent = the
-   original centred cover-crop, untouched. */
+   original centered cover-crop, untouched. */
 export interface ArtPan { x: number; y: number; z?: number }
 
 export interface PanelEl extends BaseEl {
@@ -433,18 +433,18 @@ export interface BalloonEl extends BaseEl {
   ts: TextStyle;
   runs?: TextRun[]; // optional inline bold/italic emphasis
   fill: FillStyle; stroke: string; strokeW: number;
-  /* a coloured halo thrown off the SHAPE itself (see lib/glows) — the
+  /* a colored halo thrown off the SHAPE itself (see lib/glows) — the
      format bar's glowing-bubble button; the lettering's own glow lives in
      ts.glow */
   glow?: string;
   glowW?: number;
-  /* dx/dy: tail tip relative to the balloon centre (local, unrotated).
+  /* dx/dy: tail tip relative to the balloon center (local, unrotated).
      bx/by: optional bend point the tail curves through.
      tx/ty: optional tangent direction at the bend (the tilt axis of a
      joined-balloon connector).
      ax/ay: TRANSIENT (set by resolveBalloon on the rendered copy, never
      saved) — where the band's opening aims on THIS balloon when bent:
-     overshot past the plain centre→bend ray so a wide curve wraps around
+     overshot past the plain center→bend ray so a wide curve wraps around
      the bubble instead of meeting it head-on. */
   tail: { dx: number; dy: number; bx?: number; by?: number; tx?: number; ty?: number; ax?: number; ay?: number } | null;
   /* id of a balloon this one is attached to: they render joined, with the
@@ -453,7 +453,7 @@ export interface BalloonEl extends BaseEl {
   /* optional image content (e.g. pre-made lettering stamps), clipped to the
      balloon shape and drawn behind the text */
   img?: string | null;
-  /* hand-drawn outline for kind "custom": closed polygon, points normalised
+  /* hand-drawn outline for kind "custom": closed polygon, points normalized
      to the element box (0..1) */
   pts?: [number, number][];
   /* how a custom balloon's tail renders: spliced speech taper (default) or
@@ -464,7 +464,7 @@ export interface BalloonEl extends BaseEl {
   band?: boolean;
 }
 
-/* aim a band-tail from `from` toward the centre of `to` (local, unrotated) */
+/* aim a band-tail from `from` toward the center of `to` (local, unrotated) */
 function bandToward(from: BalloonEl, to: BalloonEl, keep?: BalloonEl["tail"]): BalloonEl["tail"] {
   const fcx = from.x + from.w / 2, fcy = from.y + from.h / 2;
   const pcx = to.x + to.w / 2, pcy = to.y + to.h / 2;
@@ -472,7 +472,7 @@ function bandToward(from: BalloonEl, to: BalloonEl, keep?: BalloonEl["tail"]): B
   const seatIn = Math.max(8, to.strokeW * 2.5);
   const [dx, dy] = rotVec(pcx - fcx, pcy - fcy, -from.rot);
   /* edge-to-edge: the band ends just INSIDE the partner's near edge — never
-     at its centre — so the open band spans balloon edge to balloon edge and
+     at its center — so the open band spans balloon edge to balloon edge and
      its inked sides can't run across the partner's body */
   const dist = Math.hypot(dx, dy) || 1;
   const ux = dx / dist, uy = dy / dist;
@@ -494,7 +494,7 @@ function bandToward(from: BalloonEl, to: BalloonEl, keep?: BalloonEl["tail"]): B
     if (along > -reach && along < len + reach && perp <= reach * 2.5) {
       t.bx = keep.bx; t.by = keep.by; t.tx = keep.tx; t.ty = keep.ty;
       /* Both openings must WALK AROUND their bubbles as the curve sweeps —
-         and slightly PAST the plain centre→bend ray (matching the Comic
+         and slightly PAST the plain center→bend ray (matching the Comic
          Life 3 reference): at a wide extension the band should wrap around
          each bubble and arrive hugging it, not meet it head-on. The
          overshoot factor rotates each opening beyond the radial direction,
@@ -540,7 +540,7 @@ function bandToward(from: BalloonEl, to: BalloonEl, keep?: BalloonEl["tail"]): B
 /* Balloons joined into one group — a parent and every balloon attached to it —
    share fill geometry: a gradient spans the WHOLE group instead of restarting
    inside each bubble, so a styled pair reads as one inked shape with no seam
-   at the join (a colour mismatch there is what draws the "line"). Returns the
+   at the join (a color mismatch there is what draws the "line"). Returns the
    group's page-coord bounding box, or null for an unjoined balloon. Rotation
    is ignored — the union is page-aligned. */
 export function joinGroupRect(page: Page, el: BalloonEl): { x: number; y: number; w: number; h: number } | null {
@@ -584,7 +584,7 @@ export function resolveBalloon(page: Page, el: BalloonEl): { el: BalloonEl; base
   if (!el.attachTo) {
     /* A parent ALWAYS keeps its own speaker tail pointing at the character,
        even when a joined child sits in the same direction. The connecting band
-       is the same fill colour and tucks under the partner's outline (see the
+       is the same fill color and tucks under the partner's outline (see the
        mergeBase redraw in BalloonShape / drawEl), so it reads as falling BEHIND
        the parent's tail rather than replacing it. Hiding the tail here made it
        vanish the moment you dragged the child into its line — a regression. */
@@ -603,7 +603,7 @@ export function resolveBalloon(page: Page, el: BalloonEl): { el: BalloonEl; base
   if (aabbOverlap(el, base)) {
     return { el: { ...el, band: false, tail: null }, base };
   }
-  /* apart → band aimed at the partner's centre */
+  /* apart → band aimed at the partner's center */
   return { el: { ...el, band: true, tail: bandToward(el, base, el.tail) }, base };
 }
 
@@ -743,7 +743,7 @@ export type AdjustKind =
   | "gradientmap" | "grain" | "clarity";
 
 /* Instaction: action lines generated around a traced outline (see
-   lib/actionLines.ts). `pts` is the ring normalised to the box, like a
+   lib/actionLines.ts). `pts` is the ring normalized to the box, like a
    custom balloon; len/gap/weight are fractions of the ring's mean radius
    so resizing scales the effect. Counts as page ART at the bleed line —
    it may live in the bleed like the drawing it emphasises. */
@@ -755,12 +755,12 @@ export interface ActionEl extends BaseEl {
   count: number; len: number; gap: number; weight: number; jitter: number;
   color: string;
   seed: number;
-  /* Trim Up: loops (normalised to the box) whose strokes are removed — a
+  /* Trim Up: loops (normalized to the box) whose strokes are removed — a
      burst rarely needs to go all the way round, and must not hang off
      the page. Kept as regions so re-tuning count/length re-applies them. */
   cuts?: [number, number][][];
   /* a FAN rather than a ring: `spread` degrees of strokes (360 = all the
-     way round) centred on `dir` degrees (0 right, 90 down, 180 left) */
+     way round) centered on `dir` degrees (0 right, 90 down, 180 left) */
   dir?: number;
   spread?: number;
 }
@@ -1337,7 +1337,7 @@ export function newDoc(): Doc {
 const base = (x: number, y: number, w: number, h: number) =>
   ({ id: uid(), x, y, w, h, rot: 0, shadow: false });
 
-/* A new balloon's tail tip, relative to the balloon centre — EVERY kind,
+/* A new balloon's tail tip, relative to the balloon center — EVERY kind,
    every path that gives a balloon a fresh tail. It leaves from the
    absolute bottom middle and points straight down (never off a side),
    and reaches 0.75h past the body — the owner's reference look: tip a
@@ -1371,7 +1371,7 @@ export function makePanel(x: number, y: number, w: number, h: number): PanelEl {
    stay WYSIWYG. Null for plain rectangular panels. */
 export function panelPathD(el: PanelEl): string | null {
   if (!el.pts || el.pts.length < 3) return null;
-  /* renormalise defensively: the outline must exactly fill the panel's box
+  /* renormalize defensively: the outline must exactly fill the panel's box
      no matter what the stored fractions look like, so the drawn shape can
      never come apart from the frame the handles show */
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

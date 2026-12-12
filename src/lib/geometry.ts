@@ -9,7 +9,7 @@ const ellipsePt = (cx: number, cy: number, rx: number, ry: number, th: number) =
   [cx + rx * Math.cos(th), cy + ry * Math.sin(th)];
 
 /* Arc-warp layout for SFX text. Given each glyph's advance width and a warp
-   amount (-100..100), returns each glyph's centre offset (x,y from the arc
+   amount (-100..100), returns each glyph's center offset (x,y from the arc
    midpoint) and tangent rotation in radians. Used identically by the on-canvas
    editor preview and the export renderer so warped text is WYSIWYG. */
 export function arcTextLayout(widths: number[], amount: number): { x: number; y: number; rot: number }[] {
@@ -148,7 +148,7 @@ function bendGeom(
 export interface BalloonGeom {
   d: string;
   d2?: string; // decorative second outline (stroked only)
-  /* decorative shapes filled with the stroke colour (e.g. dot borders) */
+  /* decorative shapes filled with the stroke color (e.g. dot borders) */
   deco?: string;
   /* suppress stroking the main path (border drawn by deco instead) */
   noStroke?: boolean;
@@ -180,7 +180,7 @@ function roundRectPts(w: number, h: number, r: number, seg = 5): number[][] {
   return pts;
 }
 
-/* Insert a tail into a closed polygon: find where the ray from the centre to
+/* Insert a tail into a closed polygon: find where the ray from the center to
    the tip exits, and splice base points + tail leg(s) into that edge. */
 function polygonWithTail(
   pts: number[][], w: number, h: number,
@@ -204,7 +204,7 @@ function polygonWithTail(
     const ex = Q[0] - P[0], ey = Q[1] - P[1];
     const den = D[0] * ey - D[1] * ex;
     if (Math.abs(den) < 1e-9) continue;
-    /* solve P + u·edge = centre + s·D for u (fraction along the edge) */
+    /* solve P + u·edge = center + s·D for u (fraction along the edge) */
     const u = (D[0] * (cy - P[1]) - D[1] * (cx - P[0])) / den;
     const s = Math.abs(D[0]) > Math.abs(D[1])
       ? (P[0] + u * ex - cx) / D[0]
@@ -531,10 +531,10 @@ function connectorBand(el: BalloonEl): { fill: string; edges: string } | null {
     const L = Math.hypot(vx, vy) || 1;
     return [P[0] + (vx / L) * tuck, P[1] + (vy / L) * tuck];
   };
-  /* ONE centreline, then both sides are the SAME curve offset by ±halfW
+  /* ONE centerline, then both sides are the SAME curve offset by ±halfW
      along its local normal. Offsetting one smooth line cannot cross itself
      when the band is far thinner than any bend's radius, whereas the old
-     build — base points perpendicular to the straight centre→tip line,
+     build — base points perpendicular to the straight center→tip line,
      bend points perpendicular to the tilt axis, tip points perpendicular
      to the arrival — put the two sides on different frames, and a long
      curved join twisted them over each other at the base.
@@ -550,7 +550,7 @@ function connectorBand(el: BalloonEl): { fill: string; edges: string } | null {
   const bendT = bent ? bendGeom(tail, cx, cy, tip, E, E, 0, 0).T : straightT;
   const bendM = bent ? [cx + tail.bx!, cy + tail.by!] : mid;
   const build = (ease: number) => {
-    let centre: number[][];
+    let center: number[][];
     if (bent && ease < 1) {
       const M = [bendM[0] + (mid[0] - bendM[0]) * ease, bendM[1] + (mid[1] - bendM[1]) * ease];
       let T = [bendT[0] + (straightT[0] - bendT[0]) * ease, bendT[1] + (straightT[1] - bendT[1]) * ease];
@@ -560,21 +560,21 @@ function connectorBand(el: BalloonEl): { fill: string; edges: string } | null {
       const k2 = 0.5 * Math.hypot(tip[0] - M[0], tip[1] - M[1]);
       const c1 = [M[0] - T[0] * k1, M[1] - T[1] * k1];
       const c2 = [M[0] + T[0] * k2, M[1] + T[1] * k2];
-      centre = [E, ...quadPts(E, c1, M), ...quadPts(M, c2, tip)];
+      center = [E, ...quadPts(E, c1, M), ...quadPts(M, c2, tip)];
     } else {
       /* DEAD STRAIGHT by default — no midpoint routing, no curve */
-      centre = [E, tip];
+      center = [E, tip];
     }
     /* drop samples that sit on top of each other so every tangent is real */
-    centre = centre.filter((q, i) => i === 0 || Math.hypot(q[0] - centre[i - 1][0], q[1] - centre[i - 1][1]) > 0.05);
-    if (centre.length < 2) return null;
-    const n = centre.length;
+    center = center.filter((q, i) => i === 0 || Math.hypot(q[0] - center[i - 1][0], q[1] - center[i - 1][1]) > 0.05);
+    if (center.length < 2) return null;
+    const n = center.length;
     const win = halfW * 1.5;
     const normalAt = (i: number): number[] => {
       let a = i, b = i;
-      while (a > 0 && Math.hypot(centre[i][0] - centre[a][0], centre[i][1] - centre[a][1]) < win) a--;
-      while (b < n - 1 && Math.hypot(centre[b][0] - centre[i][0], centre[b][1] - centre[i][1]) < win) b++;
-      const tx = centre[b][0] - centre[a][0], ty = centre[b][1] - centre[a][1];
+      while (a > 0 && Math.hypot(center[i][0] - center[a][0], center[i][1] - center[a][1]) < win) a--;
+      while (b < n - 1 && Math.hypot(center[b][0] - center[i][0], center[b][1] - center[i][1]) < win) b++;
+      const tx = center[b][0] - center[a][0], ty = center[b][1] - center[a][1];
       const L = Math.hypot(tx, ty) || 1;
       return [-ty / L, tx / L];
     };
@@ -583,19 +583,19 @@ function connectorBand(el: BalloonEl): { fill: string; edges: string } | null {
     const B = seat([E[0] - n0[0] * halfW, E[1] - n0[1] * halfW]);
     const rawA: number[][] = [A], rawB: number[][] = [B];
     for (let i = 1; i < n; i++) {
-      const nn = normalAt(i), q = centre[i];
+      const nn = normalAt(i), q = center[i];
       const hw = i === n - 1 ? tipHalf : halfW;
       rawA.push([q[0] + nn[0] * hw, q[1] + nn[1] * hw]);
       rawB.push([q[0] - nn[0] * hw, q[1] - nn[1] * hw]);
     }
     /* a hairpin tighter than the band is wide folds the INNER side back on
        itself (the classic offset cusp) — drop every point that moves
-       backwards against the centreline, so that side cuts the corner. The
+       backwards against the centerline, so that side cuts the corner. The
        tip end always stays so the band still reaches the partner. */
     const clean = (raw: number[][]): number[][] => {
       const out: number[][] = [raw[0]];
       for (let i = 1; i < raw.length; i++) {
-        const a = centre[i - 1], b = centre[i], last = out[out.length - 1];
+        const a = center[i - 1], b = center[i], last = out[out.length - 1];
         const fwd = (raw[i][0] - last[0]) * (b[0] - a[0]) + (raw[i][1] - last[1]) * (b[1] - a[1]);
         if (fwd > 0 || i === raw.length - 1) out.push(raw[i]);
       }

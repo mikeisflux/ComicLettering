@@ -3,7 +3,7 @@
    the joined-balloon melt reset), resize (aspect locks, edge snapping,
    lettering scale-with-box), rotate, the balloon tail/bend/tilt levers and the
    lettering envelope. Split out of Editor.tsx verbatim (the 1500-line rule);
-   behaviour is unchanged. */
+   behavior is unchanged. */
 import React, { useCallback } from "react";
 import {
   Assets, BalloonEl, Doc, El, GRAB_MARGIN, ImageEl, PanelEl, TextEl, aabbOverlap, clamp,
@@ -194,10 +194,10 @@ export function useStartDrag(deps: DragDeps) {
         let nx = Math.round(orig.x + dx), ny = Math.round(orig.y + dy);
         snapRef.current = { x: null, y: null };
         if (!ev.altKey) {
-          /* snap to margins, page centre and other elements (Alt disables) */
+          /* snap to margins, page center and other elements (Alt disables) */
           const tol = Math.max(4, 8 / zoom);
           const m = pageMargins(p);
-          /* snap targets: page bleed edges, margins, centre, other VISIBLE
+          /* snap targets: page bleed edges, margins, center, other VISIBLE
              elements (hidden layers and page-wide adjustment layers have no
              edges on screen to snap to) */
           const others = p.els.filter((o) => o.id !== cur.id && !o.hidden && o.type !== "adjust");
@@ -287,7 +287,7 @@ export function useStartDrag(deps: DragDeps) {
           if (handle === "e" || handle === "w") cur.y = orig.y + Math.round((orig.h - cur.h) / 2);
           if (handle === "n" || handle === "s") cur.x = orig.x + Math.round((orig.w - cur.w) / 2);
         }
-        /* dragged edges snap to the page border, margins, centre and other
+        /* dragged edges snap to the page border, margins, center and other
            elements' edges (Alt disables). NOT for lettering: its handles sit
            on the ink rect, not the box edges, and the ink pinning below
            repositions the box — snapping box edges would visibly fight it. */
@@ -352,7 +352,7 @@ export function useStartDrag(deps: DragDeps) {
           cur.y += Math.round((orig.y + orig.h / 2 + oay) - (cur.y + cur.h / 2 + nay));
         }
         /* LETTERING locks in place the moment a handle is grabbed: the
-           resize handles sit on the measured INK rect (which is centred /
+           resize handles sit on the measured INK rect (which is centered /
            aligned inside the often-larger layout box), so anchoring the BOX
            corner still let the letters drift toward the finger mid-resize —
            a reported tablet bug. Pin the INK corner opposite the handle to
@@ -364,7 +364,7 @@ export function useStartDrag(deps: DragDeps) {
           const ay = handle.includes("n") ? 1 : handle.includes("s") ? 0 : 0.5;
           const oi = selectionInkRect(orig);
           const ni = selectionInkRect(cur);
-          /* anchor offsets from each box's centre, rotated into page space */
+          /* anchor offsets from each box's center, rotated into page space */
           const [oax, oay] = rotVec(
             oi.x0 + ax * (oi.x1 - oi.x0) - orig.w / 2,
             oi.y0 + ay * (oi.y1 - oi.y0) - orig.h / 2, orig.rot);
@@ -426,7 +426,7 @@ export function useStartDrag(deps: DragDeps) {
         const [lx, ly] = rotVec(pt.x - cx, pt.y - cy, -orig.rot);
         /* a single tail's bend dot sits midway between the body's edge and
            the tip (the overlay's formula) — seed the bend THERE, or the
-           first tilt drag jumped the dot to centre→tip's midpoint */
+           first tilt drag jumped the dot to center→tip's midpoint */
         let bx = cur.tail.bx, by = cur.tail.by;
         if (bx == null || by == null) {
           if (cur.attachTo) { bx = cur.tail.dx / 2; by = cur.tail.dy / 2; }

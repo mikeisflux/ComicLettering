@@ -9,7 +9,7 @@
      after the numbered ones.
    - Pages are added until the book has enough to hold them.
    - Each picture is scaled so its WIDTH matches the page exactly (the
-     left and right edges line up with the page's), and centred vertically;
+     left and right edges line up with the page's), and centered vertically;
      a taller scan overhangs top and bottom into the bleed, which is fine
      for art. It is placed BEHIND whatever is already on the page.
    The same TIFF/BMP/… normalising and local art store as a single image

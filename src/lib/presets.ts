@@ -28,7 +28,7 @@ export interface LetterStyle {
 }
 
 export const LETTER_STYLES: LetterStyle[] = [
-  /* --- SFX colourways: each pairs one of the LMC display faces with the
+  /* --- SFX colorways: each pairs one of the LMC display faces with the
      punchy fill/outline/shadow treatment that genre is normally inked in --- */
   { name: "Shock Yellow",   font: "lmcjolt",      fillA: "#ffef5e", fillB: "#f2d200", outlineC: "#000000", outlineF: 0.028, shadow: true },
   { name: "Toon Gold",      font: "lmctoonblast", fillA: "#ffe863", fillB: "#f0a400", outlineC: "#000000", outlineF: 0.055, shadow: true },

@@ -107,7 +107,7 @@ automated:
 - **Panels with a fills engine** — solids, gradients (with a custom gradient
   maker), halftone dots, patterns, speedlines, and paper textures.
 - **Two-page spread view**, page thumbnails, and per-page navigation.
-- **Pro snapping** — margins, page centre, other elements, mirror positions,
+- **Pro snapping** — margins, page center, other elements, mirror positions,
   and equal-spacing gaps, with live alignment guides and rulers.
 
 ### Script to page

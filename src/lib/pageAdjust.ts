@@ -467,7 +467,7 @@ function stageMarkup(el: AdjustEl, src: string, out: string, k = 1): string {
         return `<feColorMatrix in="${src}" type="saturate" values="${F(1 - clamp(p.amt, 0, 100) / 100)}" result="${out}"/>`;
       }
       /* six-hue mix folded to per-channel weights (secondaries split into
-         their two primaries), normalised so the mix stays exposure-neutral */
+         their two primaries), normalized so the mix stays exposure-neutral */
       const wr = num(p.reds, 40), wy = num(p.yellows, 60), wg = num(p.greens, 40);
       const wc = num(p.cyans, 60), wb = num(p.blues, 20), wm = num(p.magentas, 80);
       let rc = wr + wy / 2 + wm / 2, gc = wg + wy / 2 + wc / 2, bc = wb + wc / 2 + wm / 2;

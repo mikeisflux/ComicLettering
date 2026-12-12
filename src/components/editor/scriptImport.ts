@@ -129,7 +129,7 @@ export function importScript(ed: EditorCtx) {
         el.x = x; el.y = y;
         if (joinToPrev && el.type === "balloon") {
           el.attachTo = joinToPrev.id;
-          /* the connector aims from this child's centre at the parent's;
+          /* the connector aims from this child's center at the parent's;
              resolveBalloon turns that into the open band */
           const pcx = (joinToPrev.x + joinToPrev.w / 2) - (el.x + el.w / 2);
           const pcy = (joinToPrev.y + joinToPrev.h / 2) - (el.y + el.h / 2);

@@ -33,7 +33,7 @@ export * from "./assetOps";
 
 
 /* Dedicated add-on bubble: a linked balloon that inherits the parent's
-   look and stays joined (replaces the old drag-to-join behaviour). */
+   look and stays joined (replaces the old drag-to-join behavior). */
 export function addAttachedBubble(ed: EditorCtx) {
   const { docRef, pageIndexRef, selId, setStatus, pendingLockRef, commit, setSelId, finishEditing } = ed;
   const d = docRef.current!;
@@ -168,8 +168,8 @@ export function duplicateSel(ed: EditorCtx) {
 
 /* quick fill/stroke from the format-bar pickers — applies to the selected
    balloon/panel/lettering, or the page background when nothing is selected */
-export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradient?: [string, string]; stops?: GradStop[] }) {
-  const { docRef, pageIndexRef, selId, setStatus, commit, setShowFill } = ed;
+export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradient?: [string, string]; stops?: GradStop[] }, live = false) {
+  const { docRef, pageIndexRef, selId, setStatus, commit, setShowFill, force } = ed;
   const d = docRef.current!;
   const p = d.pages[pageIndexRef.current];
   const el = p.els.find((e) => e.id === selId);
@@ -191,12 +191,15 @@ export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradie
   } else {
     p.bg = asFill();
   }
+  if (live) { force(); return; }
   commit();
   setShowFill(false);
 }
 
-export function applyQuickStroke(ed: EditorCtx, color: string) {
-  const { docRef, pageIndexRef, selId, setStatus, setShowStroke, commit } = ed;
+/* `live`: a drag in the custom color picker — show it, keep the palette
+   open and do not write history (the release commits) */
+export function applyQuickStroke(ed: EditorCtx, color: string, live = false) {
+  const { docRef, pageIndexRef, selId, setStatus, setShowStroke, commit, force } = ed;
   const d = docRef.current!;
   const p = d.pages[pageIndexRef.current];
   const el = p.els.find((e) => e.id === selId);
@@ -210,9 +213,10 @@ export function applyQuickStroke(ed: EditorCtx, color: string) {
     el.ts.outlineC = color;
     if (!el.ts.outlineW) el.ts.outlineW = Math.max(2, Math.round(el.ts.size * 0.08));
   } else if (el.type === "action") {
-    /* Instaction strokes are ink — the toolbar's stroke colour is their colour */
+    /* Instaction strokes are ink — the toolbar's stroke color is their color */
     el.color = color;
   }
+  if (live) { force(); return; }
   commit();
   setShowStroke(false);
 }
@@ -659,7 +663,7 @@ export function refitLetteringEl(el: TextEl): boolean {
 
   if (el.warp) {
     /* arc-warped SFX lay glyphs out from the box CENTRE, independent of
-       box size — shrink symmetrically about the centre and nothing moves
+       box size — shrink symmetrically about the center and nothing moves
        (safe under rotation and flips too) */
     let raw = (ts.caps ? el.text.toUpperCase() : el.text).replace(/\s*\n\s*/g, " ");
     if (ts.crossbarI) raw = applyCrossbarI(raw, ts.font);
@@ -667,7 +671,7 @@ export function refitLetteringEl(el: TextEl): boolean {
     if (!chars.length) return false;
     const widths = measureCharWidths(ts, chars);
     const layout = arcTextLayout(widths, el.warp);
-    let ex = 0, ey = 0;   // max half-extents from the centre
+    let ex = 0, ey = 0;   // max half-extents from the center
     for (let i = 0; i < chars.length; i++) {
       if (chars[i] === " ") continue;
       const hw = widths[i] / 2, hh = ts.size / 2;
@@ -688,16 +692,16 @@ export function refitLetteringEl(el: TextEl): boolean {
   /* straight lettering: shrink to the wrapped block. Measuring at the
      CURRENT width keeps every line break exactly where it is. Justified
      text spreads to the full box on purpose — leave it. Flips mirror
-     about the box centre, so a box change would shift them — skip. */
+     about the box center, so a box change would shift them — skip. */
   if (ts.align === "justify" || el.flipH || el.flipV) return false;
   const m = measureBlock(ts, el.text, el.w);
   if (m.w < 1 || m.h < 1) return false;
   const w2 = Math.min(el.w, Math.max(24, Math.ceil(m.w) + padX * 2));
   const h2 = Math.min(el.h, Math.max(20, Math.ceil(m.h) + padY * 2));
   if (el.w - w2 < 3 && el.h - h2 < 3) return false;
-  /* the block sits vertically centred, horizontally by align — pin its
-     ink centre to the same page point through the resize (the element
-     rotates about its box centre, so go through page space) */
+  /* the block sits vertically centered, horizontally by align — pin its
+     ink center to the same page point through the resize (the element
+     rotates about its box center, so go through page space) */
   const inkCx = ts.align === "center" ? el.w / 2
     : ts.align === "right" ? el.w - m.w / 2 : m.w / 2;
   const [ox, oy] = rotVec(inkCx - el.w / 2, 0, el.rot);
@@ -748,7 +752,7 @@ function fitSize(page: Page, el: BalloonEl, text: string, growOnly: boolean, wra
 
 function resizeAround(page: Page, el: BalloonEl, w: number, h: number) {
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
-  /* the tail tip is stored relative to the centre, so a balloon that grows
+  /* the tail tip is stored relative to the center, so a balloon that grows
      to fit pasted text swallowed its own tail. Keep the tail's REACH past
      the body constant: find how far the tip sits beyond the edge now, and
      put it the same distance beyond the new edge (same direction). The
@@ -780,7 +784,7 @@ function resizeAround(page: Page, el: BalloonEl, w: number, h: number) {
   }
 }
 
-/* distance from the balloon centre to its (elliptical) edge along a unit
+/* distance from the balloon center to its (elliptical) edge along a unit
    direction — the same ellipse every tail base is placed on */
 function edgeDist(w: number, h: number, dir: number[]): number {
   const rx = w / 2, ry = h / 2;
@@ -910,7 +914,7 @@ export function addFromTray(ed: EditorCtx, kind: string) {
     if (b.tail) b.tail = defaultTail(b.w, b.h);
     b.x = Math.round(s.x + (w - b.w) / 2);
     b.y = Math.round(s.y + (h - b.h) / 2);
-    /* new balloons use the colourway picked in the STYLES panel */
+    /* new balloons use the colorway picked in the STYLES panel */
     const list = caption ? BOX_STYLES : BALLOON_STYLES;
     const mine = ((d.styles?.shapes ?? []) as (ShapeStyle & { forBox?: boolean })[]).filter((x) => !!x.forBox === caption);
     const want = caption ? activeShapeRef.current.box : activeShapeRef.current.balloon;
@@ -1291,7 +1295,7 @@ export async function onDrop(ed: EditorCtx, e: React.DragEvent) {
    For a PANEL or a BALLOON that is the point — the frame is the frame, and
    the art fills it. But an IMAGE element has no frame of its own: the box IS
    the picture, so keeping a stale box just eats the edges of the art with
-   nothing on screen to say so. Reshape it around its centre instead. */
+   nothing on screen to say so. Reshape it around its center instead. */
 export function fitBoxToArt(el: { x: number; y: number; w: number; h: number }, img: HTMLImageElement) {
   if (!img.naturalWidth || !img.naturalHeight) return;
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
@@ -1324,7 +1328,7 @@ export async function assignImageToPanel(ed: EditorCtx, elId: string, aid: strin
   el.img = aid;
   if (el.type === "image") fitBoxToArt(el, img);
   commit();
-  /* the cover-crop centres automatically — say HOW to re-aim it right at
+  /* the cover-crop centers automatically — say HOW to re-aim it right at
      the moment of filling (users searched the menus for this, a reported
      discoverability gap) */
   if (el.type === "panel") {

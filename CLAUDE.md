@@ -14,7 +14,7 @@
   sides. It is NOT spliced into either balloon's outline path.
 - The parent balloon ALWAYS keeps its own pointed speaker tail pointing at
   the character — even when a joined child sits in the same direction. The
-  connecting band is the same fill colour and tucks under the partner's
+  connecting band is the same fill color and tucks under the partner's
   outline, so it reads as falling BEHIND the parent's tail. Do NOT hide the
   parent tail when the child lines up with it (that made the tail vanish
   mid-drag — a reported regression).
@@ -56,7 +56,7 @@
   (`renderCanvasArea`'s single-page stage vs `renderSpreadCanvas`/
   `spreadHalf`) and different geometry (`spreadLayout`/`spreadOffX`,
   page-local coords via `pagePoint`'s offset, `claimPage`).
-- When fixing or changing ANY editor behaviour — tools, overlays, drags,
+- When fixing or changing ANY editor behavior — tools, overlays, drags,
   guides, layers, hit-testing — check and apply the fix on BOTH canvases,
   and in print view's trim-joined variant, before calling it done. A fix
   that only touches the single-page stage ships half-broken in two-up,
@@ -97,3 +97,10 @@
   geometry must be applied to BOTH `src/components/Editor*` rendering and
   `src/lib/exportPng.ts` (they share `balloonGeom`/`resolveBalloon` — keep
   it that way).
+
+## Spelling
+
+- **American spelling only**, everywhere: UI strings, status messages,
+  tooltips, docs, comments, commit messages. color, center, gray, halo,
+  normalize, recognize, behavior, favorite, license, artifact. Never
+  colour / centre / grey / haloes / normalise / behaviour.

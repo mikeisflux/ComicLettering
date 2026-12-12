@@ -1,8 +1,8 @@
-/* Lettering glows — a coloured halo thrown off the letterforms.
+/* Lettering glows — a colored halo thrown off the letterforms.
 
-   Each glow is a small ramp rather than one colour: a hot core close to the
+   Each glow is a small ramp rather than one color: a hot core close to the
    ink, cooling as it spreads. That is what reads as a glow rather than as a
-   flat coloured shadow, and it is built by stacking passes from widest and
+   flat colored shadow, and it is built by stacking passes from widest and
    coolest to tightest and hottest.
 
    The DOM editor stacks drop-shadow() filters; the canvas exporter stamps the
@@ -16,7 +16,7 @@ export interface Glow {
   /** spread as a fraction of the type size */
   spread: number;
   /** lightning: forked filaments crackle off the letter edges in this
-      colour (the ramp's last stop is their hot core) — see lightning.ts */
+      color (the ramp's last stop is their hot core) — see lightning.ts */
   bolt?: string;
 }
 

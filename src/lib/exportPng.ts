@@ -552,8 +552,8 @@ function drawCover(
   ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, pan?: ArtPan,
 ) {
   /* cover fit, optionally zoomed in (pan.z ≥ 1) and panned: pan.x/y pick
-     which slice of the overflow shows (0 edge → 0.5 centre → 1 far edge).
-     No pan = the original centred crop, bit for bit. Mirrors the DOM's
+     which slice of the overflow shows (0 edge → 0.5 center → 1 far edge).
+     No pan = the original centered crop, bit for bit. Mirrors the DOM's
      object-position/oversize-box rendering in renderEls. */
   const z = Math.max(1, pan?.z ?? 1);
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight) * z;
@@ -652,7 +652,7 @@ function fadeErase(c: CanvasRenderingContext2D, fade: Fade, w: number, h: number
     return;
   }
   /* CSS linear-gradient(<angle>): the gradient line runs through the
-     centre with length |w·sinθ| + |h·cosθ|, from the start point outward */
+     center with length |w·sinθ| + |h·cosθ|, from the start point outward */
   const angles: Record<string, number> = { top: 180, bottom: 0, left: 90, right: 270, tl: 135, tr: 225, bl: 45, br: 315 };
   const th = ((angles[fade.dir] ?? 90) * Math.PI) / 180;
   const dx = Math.sin(th), dy = -Math.cos(th);
@@ -926,8 +926,8 @@ let arcMeasure: HTMLCanvasElement | null = null;
 
 /* TEXT BOXES & SFX LETTERING: the box — widened by the envelope warp when
    the ink has been bent outside it. Rotation happens about the ELEMENT's
-   centre (that is what CSS and the canvas both do), so the warped sub-rect
-   must orbit that point — not its own centre. */
+   center (that is what CSS and the canvas both do), so the warped sub-rect
+   must orbit that point — not its own center. */
 export function textInkBounds(el: TextEl): TrimRect {
   let { x, y } = el, w = el.w, h = el.h;
   const env = el.ts.env;

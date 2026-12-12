@@ -34,7 +34,7 @@ export function textCss(ts: TextStyle): CSSProperties {
     letterSpacing: ts.tracking ? `${ts.tracking}px` : "normal",
   };
   if (ts.fillB) {
-    /* glossy 3-stop gradient: highlight → colour → depth */
+    /* glossy 3-stop gradient: highlight → color → depth */
     st.backgroundImage = `linear-gradient(180deg, ${lightenHex(ts.fillA, 0.55)} 0%, ${ts.fillA} 38%, ${ts.fillB} 100%)`;
     st.WebkitBackgroundClip = "text";
     st.backgroundClip = "text";
@@ -179,7 +179,7 @@ export function runsToHtml(runs: TextRun[]): string {
    text almost always arrives wrapped in a block (<div>, <p>, a whole
    document from a web page or another balloon) and Chrome starts a block
    on a NEW LINE, so every paste began with an empty line; the inline
-   styles that rode along (font, size, colour from wherever it was copied)
+   styles that rode along (font, size, color from wherever it was copied)
    then fought the balloon's own style until the edit ended. The markup
    built here is what `document.execCommand("insertHTML")` gets instead. */
 const BLOCK_TAGS = new Set(["div", "p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article", "header", "footer", "table", "ul", "ol", "dd", "dt"]);

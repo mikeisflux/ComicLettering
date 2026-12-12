@@ -50,5 +50,5 @@ Use the full description from `../playstore/LISTING.md` — it fits Apple's
   offline autosave, and Files-app import/export of .lmc projects through the
   studio's Open/Save. Apple guideline 4.2 (minimum functionality) pushes back
   on bare wrappers — pen input, offline autosave and the installed-app
-  behaviours are the points to make. (The iOS shell does NOT register the
+  behaviors are the points to make. (The iOS shell does NOT register the
   .lmc document type — don't claim OS-level file association.)
