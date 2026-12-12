@@ -1,10 +1,9 @@
 "use client";
-import React from "react";
 /* ComicLettering Studio — balloon SVG renderer
    split out of Editor.tsx (module-level code, unchanged). */
 import { BalloonEl } from "@/lib/model";
 import { balloonGeom } from "@/lib/geometry";
-import { glowPasses, shapeGlowSize } from "@/lib/glows";
+import { glowFilter, shapeGlowSize } from "@/lib/glows";
 import { fillOverlayTile, fillOverlayURL, isRepeating } from "@/lib/fills";
 
 /* ---------------- balloon SVG ---------------- */
@@ -21,14 +20,11 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
   const g = balloonGeom(el);
   const f = el.fill;
   const gid = `grad-${el.id}`, cid = `clip-${el.id}`, pid = `pat-${el.id}`, mid = `melt-${el.id}`, hid = `halo-${el.id}`;
-  /* The shape's glow is an SVG filter that keeps ONLY the halo (the blurred
-     passes with the shape's own alpha knocked out), drawn under the body.
-     A joined balloon feeds the filter the UNION of itself and its partner,
-     so the halo wraps the merged blob and nothing is painted across the
-     seam — two glowing bubbles that melt together glow as one. (The old
-     CSS drop-shadow haloed each body on its own, and the later bubble's
-     halo showed across the earlier one.) */
-  const halo = el.glow && el.glow !== "none" ? glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : [];
+  /* The shape's glow: the same CSS drop-shadow chain the lettering glow
+     uses, drawn from the UNION of this balloon and its joined partner and
+     masked to the outside of that union — so two glowing bubbles that melt
+     together wear one halo, with nothing painted across the seam. */
+  const halo = el.glow && el.glow !== "none" ? glowFilter(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1) : "";
   /* melt (overlapping join): the two same-colour bodies union on their own —
      we must NOT fill the partner over this SVG (that painted over the
      partner's own text). Instead mask THIS balloon's outline so its seam
@@ -91,23 +87,17 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
             <image href={tileURL} width={tile.width} height={tile.height} />
           </pattern>
         )}
-        {halo.length > 0 && (
-          <filter id={hid} x="-100%" y="-100%" width="300%" height="300%" colorInterpolationFilters="sRGB">
-            {/* the passes CHAIN like a CSS drop-shadow list: each one blurs
-                the shape PLUS the halos before it, so spread and density
-                build up pass by pass — the look the lettering glow has */}
-            {halo.map((p, i) => (
-              <React.Fragment key={i}>
-                <feGaussianBlur in={i === 0 ? "SourceAlpha" : `m${i - 1}`} stdDeviation={p.blur / 2} result={`b${i}`} />
-                <feComponentTransfer in={`b${i}`} result={`a${i}`}><feFuncA type="linear" slope="1.6" /></feComponentTransfer>
-                <feFlood floodColor={p.color} result={`c${i}`} />
-                <feComposite in={`c${i}`} in2={`a${i}`} operator="in" result={`g${i}`} />
-                <feMerge result={`m${i}`}><feMergeNode in={`g${i}`} /><feMergeNode in={i === 0 ? "SourceAlpha" : `m${i - 1}`} /></feMerge>
-              </React.Fragment>
-            ))}
-            {/* the halo only — nothing inside the shape (or the union) */}
-            <feComposite in={`m${halo.length - 1}`} in2="SourceAlpha" operator="out" />
-          </filter>
+        {halo && (
+          /* the halo mask: everything EXCEPT the union of this balloon and
+             its joined partner — the glow is drawn from the union with the
+             very same CSS drop-shadow chain as before (same spread, same
+             strength) and this mask simply hides it inside, so nothing
+             lands across a melted seam or over the partner's words */
+          <mask id={hid} maskUnits="userSpaceOnUse" x={-el.w * 2} y={-el.h * 2} width={el.w * 5} height={el.h * 5}>
+            <rect x={-el.w * 2} y={-el.h * 2} width={el.w * 5} height={el.h * 5} fill="white" />
+            <path d={g.d} fill="black" />
+            {mergeBase && <path d={mergeBase.d} transform={mergeBase.tf} fill="black" />}
+          </mask>
         )}
         {melt && mergeBase && (
           /* white = keep, black = drop: hide this balloon's outline where it
@@ -118,8 +108,8 @@ export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
           </mask>
         )}
       </defs>
-      {halo.length > 0 && (
-        <g filter={`url(#${hid})`}>
+      {halo && (
+        <g style={{ filter: halo }} mask={`url(#${hid})`}>
           <path d={g.d} fill="#000" />
           {mergeBase && <path d={mergeBase.d} transform={mergeBase.tf} fill="#000" />}
         </g>
