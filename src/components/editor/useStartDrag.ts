@@ -391,22 +391,14 @@ export function useStartDrag(deps: DragDeps) {
         const [ldx, ldy] = rotVec(pt.x - cx, pt.y - cy, -orig.rot);
         const oldTail = (orig as BalloonEl).tail;
         const next: NonNullable<BalloonEl["tail"]> = { dx: Math.round(ldx), dy: Math.round(ldy) };
-        /* The red bend dot is LOCKED on the page while the tip moves: it
-           stays exactly where it sits and the tail curves through it, until
-           the letterer drags the dot itself. A tail that has never been
-           bent shows its dot at the tail's midpoint — that spot is pinned
-           at the start of the drag, so it stays put too (it used to ride
-           along with the tip, and a relative-shape version moved it as
-           well; both read as the dot "moving on its own"). */
+        /* The red bend dot: once it exists it is LOCKED on the page while
+           the tip moves — it stays exactly where it sits and the tail
+           curves through it. A fresh tail has no dot yet: on its FIRST aim
+           the dot rides along at the tail's midpoint and the tail stays a
+           clean straight wedge; onUp then pins it there, and from the next
+           drag on the tip and the dot move separately. */
         if (oldTail) {
-          if (oldTail.bx != null && oldTail.by != null) {
-            next.bx = oldTail.bx; next.by = oldTail.by;
-          } else {
-            /* pin the dot where the overlay drew it: midway between the
-               body's edge and the tip (the single-tail formula) */
-            const [ex, ey] = tailExitPt(orig.w, orig.h, oldTail.dx, oldTail.dy);
-            next.bx = Math.round((ex + oldTail.dx) / 2); next.by = Math.round((ey + oldTail.dy) / 2);
-          }
+          if (oldTail.bx != null && oldTail.by != null) { next.bx = oldTail.bx; next.by = oldTail.by; }
           if (oldTail.tx != null && oldTail.ty != null) { next.tx = oldTail.tx; next.ty = oldTail.ty; }
         }
         cur.tail = next;
@@ -493,6 +485,14 @@ export function useStartDrag(deps: DragDeps) {
         if (cur && cur.type === "balloon" && !cur.attachTo) {
           const hit = topBalloonAt(p, lastPt.x, lastPt.y, cur.id);
           if (hit) joinTo(p, cur, hit);
+          /* First aim done. The red bend dot rode along with the tip during
+             this drag (it had never been placed); from here on it is pinned
+             where it ended up — the tail's midpoint — so the tip and the
+             dot move separately, as the letterer expects. */
+          else if (cur.tail && (cur.tail.bx == null || cur.tail.by == null)) {
+            const [ex, ey] = tailExitPt(cur.w, cur.h, cur.tail.dx, cur.tail.dy);
+            cur.tail = { ...cur.tail, bx: Math.round((ex + cur.tail.dx) / 2), by: Math.round((ey + cur.tail.dy) / 2) };
+          }
         }
       }
       /* spread view: releasing a move over the FACING page hands the whole
