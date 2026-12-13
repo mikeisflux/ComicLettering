@@ -8,10 +8,13 @@ import { useEffect, useRef } from "react";
 import { TextRun, TextStyle, textStretch } from "@/lib/model";
 import { drawStyledText } from "@/lib/exportPng";
 import { boltReach } from "@/lib/lightning";
+import { glowPasses, glowReach } from "@/lib/glows";
 
 export function rasterPad(ts: TextStyle): number {
-  /* stretched lettering stretches its halo and bolts too */
-  return Math.ceil((ts.size * (0.8 + Math.max(boltReach(ts.glowW ?? 1) * 1.1, 0.36 * (ts.glowW ?? 1) * 2.4)) + ts.outlineW * 2) * Math.max(1, textStretch(ts)));
+  /* stretched lettering stretches its halo and bolts too; the halo's reach
+     is the compounded chain's (glowReach), the same the exporter pads by */
+  const halo = ts.glow && ts.glow !== "none" ? glowReach(glowPasses(ts.glow, ts.size, ts.glowW ?? 1)) : 0;
+  return Math.ceil((ts.size * 0.8 + Math.max(ts.size * boltReach(ts.glowW ?? 1) * 1.1, halo) + ts.outlineW * 2) * Math.max(1, textStretch(ts)));
 }
 
 export function RasterText({ ts, text, runs, rect, warp, zoom }: {

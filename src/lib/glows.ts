@@ -66,3 +66,63 @@ export function glowFilter(key: string | undefined, size: number, strength = 1):
     .map((p) => `drop-shadow(0 0 ${p.blur.toFixed(1)}px ${p.color})`)
     .join(" ");
 }
+
+/* ---------------- canvas side (export, thumbnails, raster lettering) ---- */
+
+type Pass = { color: string; blur: number };
+
+/** The canvas counterpart of glowFilter — the SAME compounding the CSS
+    chain does. A chain of drop-shadow() filters is applied left to right
+    and each one shadows the WHOLE result so far (the ink plus every
+    earlier shadow), so the halo builds up and spreads with each pass.
+    Stamping each pass from the bare ink gave the export a thin rim a
+    fraction of the editor's cloud — glows "not exporting". `ink` is a
+    scratch canvas holding the bare lettering or shape in device pixels
+    with room around it (see glowReach); `k` is device pixels per page
+    unit. Returns the composite — ink with the halo under it — the same
+    size as `ink`. */
+export function glowChain(ink: HTMLCanvasElement, passes: Pass[], k: number): HTMLCanvasElement {
+  let layer = ink;
+  for (const p of passes) {
+    const next = document.createElement("canvas");
+    next.width = ink.width; next.height = ink.height;
+    const c = next.getContext("2d");
+    if (!c) return layer;
+    c.shadowColor = p.color;
+    /* Blink and Gecko both blur drop-shadow(… Bpx) with a Gaussian whose
+       standard deviation is B itself (measured, and in Gecko's
+       CSSFilterInstance::SetAttributesForDropShadow), while canvas
+       shadowBlur = B means a standard deviation of B/2 — so the canvas
+       value is doubled. shadowBlur is in device pixels whatever the
+       transform. */
+    c.shadowBlur = p.blur * 2 * k;
+    c.drawImage(layer, 0, 0);
+    layer = next;
+  }
+  return layer;
+}
+
+/** how far (in page units) the compounded halo can reach past the ink: a
+    shadow of a shadow blurs in quadrature (σ² adds), and past ~2.6σ of
+    the widest route nothing is left to see. Generous pads cost real
+    memory — a page-size SFX at print DPI pads four scratch canvases. */
+export const glowReach = (passes: { blur: number }[]) => Math.sqrt(passes.reduce((s, p) => s + p.blur * p.blur, 0)) * 2.6;
+
+/** Bounds of an SVG path string in its own coordinates. Path2D has no
+    bounds API; a hidden <path> in the document gives them (a detached
+    element's getBBox is empty in some engines). */
+let bboxPath: SVGPathElement | null = null;
+export function pathBounds(d: string): { x: number; y: number; w: number; h: number } {
+  if (typeof document === "undefined") return { x: 0, y: 0, w: 0, h: 0 };
+  if (!bboxPath || !bboxPath.isConnected) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("style", "position:absolute;left:-9999px;top:0;width:0;height:0;overflow:hidden;pointer-events:none");
+    bboxPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.appendChild(bboxPath);
+    document.body.appendChild(svg);
+  }
+  bboxPath.setAttribute("d", d);
+  const b = bboxPath.getBBox();
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+}

@@ -7,7 +7,7 @@ import {
 import { balloonGeom, arcTextLayout } from "./geometry";
 import { paintFill } from "./fills";
 import { BrushKey, brushScale, brushTile } from "./brushes";
-import { glowByKey, glowPasses, shapeGlowSize } from "./glows";
+import { glowByKey, glowChain, glowPasses, glowReach, pathBounds, shapeGlowSize } from "./glows";
 import { boltReach, boltSeed, drawBolts } from "./lightning";
 import { Warp, drawWarped, isWarped, warpBounds, warpCells, warpStretch } from "./warp";
 import { canvasFilterSupported, pixelFilter } from "./canvasCompat";
@@ -357,7 +357,7 @@ export function drawStyledText(
     const tile = brush ? brushTile(brush) : null;
     if (tile || glow.length) {
       const [rx, ry, rw, rh] = rect;
-      const glowPad = glow.length ? Math.ceil(Math.max(...glow.map((g) => g.blur)) * 2.4) : 0;
+      const glowPad = glow.length ? Math.ceil(Math.max(Math.max(...glow.map((g) => g.blur)) * 2.4, glowReach(glow))) : 0;
       const bolt = glow.length ? glowByKey(ts.glow).bolt : undefined;
       const boltPad = bolt ? Math.ceil(ts.size * boltReach(ts.glowW ?? 1) * 1.1) : 0;
       const pad = Math.ceil(ts.size * 0.8 + ts.outlineW * 2) + Math.max(glowPad, boltPad);
@@ -385,20 +385,27 @@ export function drawStyledText(
             sctx.globalCompositeOperation = "source-over";
           }
         }
-        /* stamp the halo behind the finished lettering — widest and coolest
-           first, so the ramp heats up as it closes on the ink. shadowBlur is
-           in device pixels, so it scales with the export too. */
-        for (const g of glow) {
-          ctx.save();
-          ctx.shadowColor = g.color;
-          ctx.shadowBlur = g.blur * k;
+        if (bolt) {
+          /* Lightning is drawn on canvas in the editor too (RasterText), so
+             its look is defined HERE: each pass stamped from the bare ink,
+             widest and coolest first, then the bolts crackle between the
+             halo and the ink. shadowBlur is in device pixels, so it scales
+             with the export too. */
+          for (const g of glow) {
+            ctx.save();
+            ctx.shadowColor = g.color;
+            ctx.shadowBlur = g.blur * k;
+            ctx.drawImage(sc, rx - pad, ry - pad, w, h);
+            ctx.drawImage(sc, rx - pad, ry - pad, w, h);
+            ctx.restore();
+          }
+          drawBolts(ctx, sc, rx - pad, ry - pad, k, ts.size, ts.glowW ?? 1, boltSeed(text, ts.size), glowByKey(ts.glow));
           ctx.drawImage(sc, rx - pad, ry - pad, w, h);
-          ctx.drawImage(sc, rx - pad, ry - pad, w, h);
-          ctx.restore();
+          return;
         }
-        /* lightning crackles between the halo and the ink */
-        if (bolt) drawBolts(ctx, sc, rx - pad, ry - pad, k, ts.size, ts.glowW ?? 1, boltSeed(text, ts.size), glowByKey(ts.glow));
-        ctx.drawImage(sc, rx - pad, ry - pad, w, h);
+        /* every other glow is a CSS drop-shadow chain in the editor: build
+           the same compounded halo (ink included) and lay it down once */
+        ctx.drawImage(glowChain(sc, glow, k), rx - pad, ry - pad, w, h);
         return;
       }
     }
@@ -765,45 +772,65 @@ function drawEl(
        A see-through balloon gets the halo off its outline instead. */
     if (el.glow && el.glow !== "none") {
       const k = ctxScale(ctx);
-      const seeThrough = el.fill.kind === "solid" && (el.fill.a === "transparent" || el.fill.a === "none");
+      const passes = glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1);
       /* a joined balloon glows as ONE with its partner: the halo is built
-         from the union of the two shapes and only the halo is painted —
-         the union's own interior is knocked out — so nothing lands across
-         the seam or over the partner's already-drawn words. */
+         from the union of the two shapes (filled solid, exactly what the
+         editor's BalloonShape feeds its drop-shadow chain) and only the halo
+         is painted — the union's own interior is knocked out, as the
+         editor's mask does — so nothing lands across the seam or over the
+         partner's already-drawn words. */
       const union = new Path2D(path);
+      let bb = pathBounds(g.d);
+      const grow = (x: number, y: number) => {
+        const x1 = Math.max(bb.x + bb.w, x), y1 = Math.max(bb.y + bb.h, y);
+        bb = { x: Math.min(bb.x, x), y: Math.min(bb.y, y), w: 0, h: 0 };
+        bb.w = x1 - bb.x; bb.h = y1 - bb.y;
+      };
       if (merge) {
         const m = new DOMMatrix();
         m.translateSelf(merge.cx, merge.cy);
         m.rotateSelf(merge.rot);
         m.translateSelf(-merge.bw / 2, -merge.bh / 2);
         union.addPath(new Path2D(merge.d), m);
+        const pb = pathBounds(merge.d);
+        for (const [px, py] of [[pb.x, pb.y], [pb.x + pb.w, pb.y], [pb.x, pb.y + pb.h], [pb.x + pb.w, pb.y + pb.h]]) {
+          const q = m.transformPoint(new DOMPoint(px, py));
+          grow(q.x, q.y);
+        }
       }
-      const sc = document.createElement("canvas");
-      sc.width = ctx.canvas.width; sc.height = ctx.canvas.height;
-      const s2 = sc.getContext("2d");
-      if (s2) {
-        s2.setTransform(ctx.getTransform());
-        for (const p of glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1)) {
-          s2.save();
-          s2.shadowColor = p.color;
-          s2.shadowBlur = p.blur * k;
-          if (seeThrough) {
-            s2.strokeStyle = el.stroke; s2.lineWidth = Math.max(1, el.strokeW);
-            s2.stroke(union); s2.stroke(union);
-          } else {
-            s2.fillStyle = "#000000";
-            s2.fill(union); s2.fill(union);
+      /* scratch the size of the union plus the halo's reach, in device
+         pixels — not the whole page: at print DPI a page-sized canvas per
+         pass per glowing balloon ran to hundreds of megabytes and some
+         engines quietly gave up, exporting no glow at all */
+      const reach = glowReach(passes) + 4;
+      const T = ctx.getTransform();
+      let dx0 = Infinity, dy0 = Infinity, dx1 = -Infinity, dy1 = -Infinity;
+      for (const [px, py] of [[bb.x - reach, bb.y - reach], [bb.x + bb.w + reach, bb.y - reach], [bb.x - reach, bb.y + bb.h + reach], [bb.x + bb.w + reach, bb.y + bb.h + reach]]) {
+        const q = T.transformPoint(new DOMPoint(px, py));
+        dx0 = Math.min(dx0, q.x); dy0 = Math.min(dy0, q.y); dx1 = Math.max(dx1, q.x); dy1 = Math.max(dy1, q.y);
+      }
+      dx0 = Math.max(0, Math.floor(dx0)); dy0 = Math.max(0, Math.floor(dy0));
+      dx1 = Math.min(ctx.canvas.width, Math.ceil(dx1)); dy1 = Math.min(ctx.canvas.height, Math.ceil(dy1));
+      if (dx1 > dx0 && dy1 > dy0) {
+        const ink = document.createElement("canvas");
+        ink.width = dx1 - dx0; ink.height = dy1 - dy0;
+        const s2 = ink.getContext("2d");
+        if (s2) {
+          const local = () => new DOMMatrix([T.a, T.b, T.c, T.d, T.e - dx0, T.f - dy0]);
+          s2.setTransform(local());
+          s2.fillStyle = "#000000"; s2.fill(union);
+          const halo = glowChain(ink, passes, k);
+          const hc = halo.getContext("2d");
+          if (hc) {
+            hc.setTransform(local());
+            hc.globalCompositeOperation = "destination-out";
+            hc.fillStyle = "#000"; hc.fill(union);
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(halo, dx0, dy0);
+            ctx.restore();
           }
-          s2.restore();
         }
-        if (!seeThrough) {
-          s2.globalCompositeOperation = "destination-out";
-          s2.fillStyle = "#000"; s2.fill(union);
-        }
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(sc, 0, 0);
-        ctx.restore();
       }
     }
     if (el.shadow) {
