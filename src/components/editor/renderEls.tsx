@@ -5,7 +5,7 @@
 import React, { CSSProperties } from "react";
 import {
   El, FILTERS, JoinLink, PanelEl, TAILLESS_KINDS, TextEl, aabbOverlap, applyCrossbarI, fadeMaskCss, fadeOverlayCss, joinGroupRect, joinLinks, panelPathD, resolveBalloon, rotVec, textStretch } from "@/lib/model";
-import { arcTextLayout, balloonGeom, connectorMid } from "@/lib/geometry";
+import { arcTextLayout, balloonGeom, connectorMid, tailExitPt } from "@/lib/geometry";
 import { fillCss } from "@/lib/fills";
 import { displayText, editingCss, measureBlock, measureCharWidths, onLetteringPaste, renderRuns, textCss, textOverflows } from "./textHelpers";
 import { BalloonShape, JoinBandShape, MergeBaseInfo } from "./BalloonShape";
@@ -798,9 +798,9 @@ export function renderOverlay(ed: EditorCtx) {
           kind has it: the ellipse family, thought trails, shout/exclaim
           spikes and the rough/buzz rings all bend through the point. */}
       {el.type === "balloon" && el.tail && !el.attachTo && !TAILLESS_KINDS.includes(el.kind) && (() => {
-        const t = Math.atan2(el.tail.dy, el.tail.dx);
-        const ex = el.w / 2 + (el.w / 2) * Math.cos(t);
-        const ey = el.h / 2 + (el.h / 2) * Math.sin(t);
+        /* the exit point the geometry uses (nearest outline point to the tip) */
+        const [ex0, ey0] = tailExitPt(el.w, el.h, el.tail.dx, el.tail.dy);
+        const ex = el.w / 2 + ex0, ey = el.h / 2 + ey0;
         const bx = el.tail.bx ?? (ex + el.w / 2 + el.tail.dx) / 2 - el.w / 2;
         const by = el.tail.by ?? (ey + el.h / 2 + el.tail.dy) / 2 - el.h / 2;
         const [vx, vy] = vis(el.x + el.w / 2 + bx, el.y + el.h / 2 + by);

@@ -9,6 +9,7 @@ import {
   Assets, BalloonEl, Doc, El, GRAB_MARGIN, ImageEl, PanelEl, TextEl, aabbOverlap, clamp,
   pageMargins, rotVec, textStretch } from "@/lib/model";
 import { FLAT } from "@/lib/warp";
+import { tailExitPt } from "@/lib/geometry";
 import { elCrossesSpine } from "@/lib/exportPng";
 import { claimDrag, rejectPalm, releaseDrag } from "./penInput";
 import { selectionInkRect } from "./textInk";
@@ -403,8 +404,7 @@ export function useStartDrag(deps: DragDeps) {
           } else {
             /* pin the dot where the overlay drew it: midway between the
                body's edge and the tip (the single-tail formula) */
-            const t = Math.atan2(oldTail.dy, oldTail.dx);
-            const ex = (orig.w / 2) * Math.cos(t), ey = (orig.h / 2) * Math.sin(t);
+            const [ex, ey] = tailExitPt(orig.w, orig.h, oldTail.dx, oldTail.dy);
             next.bx = Math.round((ex + oldTail.dx) / 2); next.by = Math.round((ey + oldTail.dy) / 2);
           }
           if (oldTail.tx != null && oldTail.ty != null) { next.tx = oldTail.tx; next.ty = oldTail.ty; }
@@ -431,8 +431,7 @@ export function useStartDrag(deps: DragDeps) {
         if (bx == null || by == null) {
           if (cur.attachTo) { bx = cur.tail.dx / 2; by = cur.tail.dy / 2; }
           else {
-            const t = Math.atan2(cur.tail.dy, cur.tail.dx);
-            const ex = (orig.w / 2) * Math.cos(t), ey = (orig.h / 2) * Math.sin(t);
+            const [ex, ey] = tailExitPt(orig.w, orig.h, cur.tail.dx, cur.tail.dy);
             bx = (ex + cur.tail.dx) / 2; by = (ey + cur.tail.dy) / 2;
           }
         }

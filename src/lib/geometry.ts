@@ -67,24 +67,93 @@ function legCtrls(from: number[], via: number[], to: number[], T: Tilt): [number
   const k2 = Math.hypot(to[0] - via[0], to[1] - via[1]) * 0.5;
   return [[via[0] - t[0] * k1, via[1] - t[1] * k1], [via[0] + t[0] * k2, via[1] + t[1] * k2]];
 }
-function legD(from: number[], via: number[], to: number[], T: Tilt): string {
+
+/* The tail's OPENING is square to the bubble: where a leg meets the body
+   it runs straight out along the outline's normal, and only then bends
+   toward the bend point and the tip. Without this a bent leg's first
+   tangent aimed at the bend point, so the whole root leaned sideways as
+   the bend was dragged round the bubble. `n` is the outward unit normal at
+   the exit point; `end` says which end of the leg sits on the body. */
+type Root = { n: number[]; end: 0 | 1 } | null | undefined;
+type Cubic = [number[], number[], number[], number[]];
+const ROOT_REACH = 0.5;
+/* a quadratic (control c) as the identical cubic */
+const q2c = (p0: number[], c: number[], p1: number[]): Cubic => [
+  p0,
+  [p0[0] + (c[0] - p0[0]) * (2 / 3), p0[1] + (c[1] - p0[1]) * (2 / 3)],
+  [p1[0] + (c[0] - p1[0]) * (2 / 3), p1[1] + (c[1] - p1[1]) * (2 / 3)],
+  p1,
+];
+function legCubics(from: number[], via: number[], to: number[], T: Tilt, root?: Root): Cubic[] {
   const c = legCtrls(from, via, to, T);
-  if (!c) return ` Q ${fmt(via[0])} ${fmt(via[1])} ${fmt(to[0])} ${fmt(to[1])}`;
-  return ` Q ${fmt(c[0][0])} ${fmt(c[0][1])} ${fmt(via[0])} ${fmt(via[1])} Q ${fmt(c[1][0])} ${fmt(c[1][1])} ${fmt(to[0])} ${fmt(to[1])}`;
+  const segs: Cubic[] = c ? [q2c(from, c[0], via), q2c(via, c[1], to)] : [q2c(from, via, to)];
+  if (root) {
+    /* swing the body-end control onto the normal. Its reach is HALF the
+       old control's: the root runs square to the edge for a short way and
+       then turns, instead of pushing straight out and hooking back when
+       the tip sits off the normal (a tail out of a wide bubble's side) */
+    if (root.end === 0) {
+      const s = segs[0];
+      const k = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) * ROOT_REACH;
+      s[1] = [s[0][0] + root.n[0] * k, s[0][1] + root.n[1] * k];
+    } else {
+      const s = segs[segs.length - 1];
+      const k = Math.hypot(s[2][0] - s[3][0], s[2][1] - s[3][1]) * ROOT_REACH;
+      s[2] = [s[3][0] + root.n[0] * k, s[3][1] + root.n[1] * k];
+    }
+  }
+  return segs;
 }
+function legD(from: number[], via: number[], to: number[], T: Tilt, root?: Root): string {
+  return legCubics(from, via, to, T, root)
+    .map((s) => ` C ${fmt(s[1][0])} ${fmt(s[1][1])} ${fmt(s[2][0])} ${fmt(s[2][1])} ${fmt(s[3][0])} ${fmt(s[3][1])}`)
+    .join("");
+}
+const cubicAt = (s: Cubic, t: number): number[] => {
+  const u = 1 - t;
+  return [
+    u * u * u * s[0][0] + 3 * u * u * t * s[1][0] + 3 * u * t * t * s[2][0] + t * t * t * s[3][0],
+    u * u * u * s[0][1] + 3 * u * u * t * s[1][1] + 3 * u * t * t * s[2][1] + t * t * t * s[3][1],
+  ];
+};
 /* the same leg as sampled points (excluding `from`, including `to`) */
-function legPts(from: number[], via: number[], to: number[], T: Tilt, n = 12): number[][] {
-  const c = legCtrls(from, via, to, T);
-  if (!c) return quadPts(from, via, to, n);
-  return [...quadPts(from, c[0], via, Math.ceil(n / 2)), ...quadPts(via, c[1], to, Math.ceil(n / 2))];
+function legPts(from: number[], via: number[], to: number[], T: Tilt, n = 12, root?: Root): number[][] {
+  const segs = legCubics(from, via, to, T, root);
+  const per = Math.ceil(n / segs.length);
+  const out: number[][] = [];
+  for (const s of segs) for (let i = 1; i <= per; i++) out.push(cubicAt(s, i / per));
+  return out;
 }
 /* a point a fraction f along a leg (0 = from, 1 = to) */
-function legAt(from: number[], via: number[], to: number[], T: Tilt, f: number): number[] {
-  const c = legCtrls(from, via, to, T);
-  const q = (p0: number[], cc: number[], p1: number[], t: number) =>
-    [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * cc[0] + t * t * p1[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * cc[1] + t * t * p1[1]];
-  if (!c) return q(from, via, to, f);
-  return f < 0.5 ? q(from, c[0], via, f * 2) : q(via, c[1], to, (f - 0.5) * 2);
+function legAt(from: number[], via: number[], to: number[], T: Tilt, f: number, root?: Root): number[] {
+  const segs = legCubics(from, via, to, T, root);
+  if (segs.length === 1) return cubicAt(segs[0], f);
+  return f < 0.5 ? cubicAt(segs[0], f * 2) : cubicAt(segs[1], (f - 0.5) * 2);
+}
+
+/* Where a tail leaves an ellipse: the parametric angle of the point on the
+   LINE from the center to the aim point (dx, dy relative to the center —
+   the bend point when set, else the tip). atan2(dy, dx) is only that on
+   a circle: on a wide bubble it put the opening well to one side of that
+   line ("over to the left", and sliding too far round as the tip moved).
+   The point nearest the aim is not it either — on a wide bubble that
+   swings even further along the flat bottom. */
+function ellipseFootAngle(dx: number, dy: number, rx: number, ry: number): number {
+  return Math.atan2(dy / (ry || 1), dx / (rx || 1));
+}
+/* the exit point of a single (un-joined) tail aimed at (dx, dy), relative
+   to the balloon's center — shared with the bend-dot overlay and the drag
+   seeds so the dot and the geometry agree */
+export function tailExitPt(w: number, h: number, dx: number, dy: number): [number, number] {
+  const rx = w / 2, ry = h / 2;
+  const t = ellipseFootAngle(dx, dy, rx, ry);
+  return [rx * Math.cos(t), ry * Math.sin(t)];
+}
+/* outward unit normal of the ellipse at a point on it */
+function ellipseNormal(cx: number, cy: number, rx: number, ry: number, P: number[]): number[] {
+  const nx = (P[0] - cx) / (rx * rx || 1), ny = (P[1] - cy) / (ry * ry || 1);
+  const L = Math.hypot(nx, ny) || 1;
+  return [nx / L, ny / L];
 }
 
 /* sampled quadratic bezier (excluding the start point) */
@@ -245,11 +314,18 @@ function polygonWithTail(
   const bent = !band && tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by] : null;
   const E = pointAt(exitS);
   const T = tiltFor(tail);
+  /* outward normal of the edge the tail leaves through — a bent tail's
+     opening is square to that edge */
+  const eP = pts[bestI], eQ = pts[(bestI + 1) % n];
+  let nrm = [eQ[1] - eP[1], -(eQ[0] - eP[0])];
+  const nL = Math.hypot(nrm[0], nrm[1]) || 1;
+  nrm = [nrm[0] / nL, nrm[1] / nL];
+  if (nrm[0] * (E[0] - cx) + nrm[1] * (E[1] - cy) < 0) nrm = [-nrm[0], -nrm[1]];
   const leg = (from: number[], to: number[]): number[][] => {
     if (bent) {
       const edge = from === tip ? to : from;          // the base end of this leg
       const c = [bent[0] + (edge[0] - E[0]) * 0.35, bent[1] + (edge[1] - E[1]) * 0.35];
-      const pts2 = legPts(from, c, to, T, 12);
+      const pts2 = legPts(from, c, to, T, 12, { n: nrm, end: from === tip ? 1 : 0 });
       pts2.pop();                                       // `to` is pushed by the caller
       if (!zigzag) return pts2;
       /* TV's lightning legs keep their kinks, riding the curve */
@@ -318,14 +394,18 @@ function ellipseTailPath(
   const tip = [cx + tail.dx, cy + tail.dy];
   /* the bend lever steers where the tail exits the balloon — dragging it
      walks the tail base all the way around the perimeter */
-  const t = tail.bx != null && tail.by != null
-    ? Math.atan2(tail.by, tail.bx)
-    : Math.atan2(tail.dy, tail.dx);
+  const bent0 = tail.bx != null && tail.by != null;
+  /* joined connectors keep the center-ray exit (connectorBase agrees with
+     it); a single tail leaves from the point nearest its aim */
+  const t = el.band
+    ? (bent0 ? Math.atan2(tail.by!, tail.bx!) : Math.atan2(tail.dy, tail.dx))
+    : (bent0 ? ellipseFootAngle(tail.bx!, tail.by!, rx, ry) : ellipseFootAngle(tail.dx, tail.dy, rx, ry));
   /* slim, elegant tail: narrow base that tapers to a point */
   const delta = 0.11;
   const A = ellipsePt(cx, cy, rx, ry, t + delta);
   const B = ellipsePt(cx, cy, rx, ry, t - delta);
   const E = ellipsePt(cx, cy, rx, ry, t);
+  const nrm = ellipseNormal(cx, cy, rx, ry, E);
   /* joined balloons: the connector is a near-parallel band, wide at both
      ends, curving through the bend point with the tilt axis as tangent */
   if (el.band) {
@@ -353,9 +433,11 @@ function ellipseTailPath(
     mB = lerpPt(lerpPt(B, tip, 0.55), lerpPt(E, tip, 0.5), 0.65);
     mA = lerpPt(lerpPt(tip, A, 0.45), lerpPt(tip, E, 0.5), 0.65);
   }
+  /* bent or not, the opening is square to the bubble: both legs set off
+     along the normal at the exit point before they curve away */
   return `M ${fmt(A[0])} ${fmt(A[1])}` +
     ` A ${fmt(rx)} ${fmt(ry)} 0 1 1 ${fmt(B[0])} ${fmt(B[1])}` +
-    legD(B, mB, tip, T) + legD(tip, mA, A, T) + " Z";
+    legD(B, mB, tip, T, { n: nrm, end: 0 }) + legD(tip, mA, A, T, { n: nrm, end: 1 }) + " Z";
 }
 
 function jitterRing(
@@ -366,7 +448,7 @@ function jitterRing(
   /* the bend lever steers where the tail leaves the ring, as on a smooth
      balloon; its legs then curve through the bend point */
   const bent = tail && tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by] : null;
-  const t = tail ? (bent ? Math.atan2(tail.by!, tail.bx!) : Math.atan2(tail.dy, tail.dx)) : 0;
+  const t = tail ? (bent ? ellipseFootAngle(tail.bx!, tail.by!, rx, ry) : ellipseFootAngle(tail.dx, tail.dy, rx, ry)) : 0;
   const delta = tail ? 0.1 : 0;
   const K = mode === "buzz" ? 40 : 20;
   const rnd = prng(mode === "buzz" ? 77 : 13);
@@ -382,13 +464,14 @@ function jitterRing(
   const tip = tail ? [cx + tail.dx, cy + tail.dy] : null;
   /* bent legs: both edges of the tail curve through the bend point */
   const E = ellipsePt(cx, cy, rx, ry, t);
+  const nrm = ellipseNormal(cx, cy, rx, ry, E);
   const legs = (last: number[], first: number[]) => {
     if (!tip) return "";
     if (!bent) return ` L ${fmt(tip[0])} ${fmt(tip[1])}`;
     const mB = [bent[0] + (last[0] - E[0]) * 0.35, bent[1] + (last[1] - E[1]) * 0.35];
     const mA = [bent[0] + (first[0] - E[0]) * 0.35, bent[1] + (first[1] - E[1]) * 0.35];
     const T = tiltFor(tail);
-    return legD(last, mB, tip, T) + legD(tip, mA, first, T);
+    return legD(last, mB, tip, T, { n: nrm, end: 0 }) + legD(tip, mA, first, T, { n: nrm, end: 1 });
   };
   if (mode === "buzz") {
     return linePath(pts, false) + legs(pts[pts.length - 1], pts[0]) + " Z";
@@ -719,7 +802,8 @@ export function balloonGeom(el: BalloonEl): BalloonGeom {
           const T = tiltFor(tail);
           for (let k = 0; k < 3; k++) {
             const f = (k + 0.6) / 3.2;
-            const c = M ? legAt(E, M, [tipX, tipY], T, f) : [E[0] + (tipX - E[0]) * f, E[1] + (tipY - E[1]) * f];
+            /* the trail sets off square to the body (its aim ray) */
+            const c = M ? legAt(E, M, [tipX, tipY], T, f, { n: [dirX, dirY], end: 0 }) : [E[0] + (tipX - E[0]) * f, E[1] + (tipY - E[1]) * f];
             d += circleSub(c[0], c[1], Math.max(2, r0 * (1 - k * 0.32)));
           }
         }
@@ -794,15 +878,17 @@ export function balloonGeom(el: BalloonEl): BalloonGeom {
       d += " Z";
       if (tip && tail) {
         const t = tail.bx != null && tail.by != null
-          ? Math.atan2(tail.by, tail.bx)
-          : Math.atan2(tail.dy, tail.dx);
+          ? ellipseFootAngle(tail.bx, tail.by, rx, ry)
+          : ellipseFootAngle(tail.dx, tail.dy, rx, ry);
         const E = ellipsePt(cx, cy, rx, ry, t);
         const base = Math.min(w, h);
         const M = tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by] : null;
         const T = tiltFor(tail);
+        const nrm = ellipseNormal(cx, cy, rx, ry, E);
         ([[0.32, 0.085], [0.62, 0.055], [0.88, 0.035]] as const).forEach(([f, rf]) => {
-          /* trail follows the bend point when set, leaning along the tilt */
-          const c = M ? legAt(E, M, tip, T, f) : lerpPt(E, tip, f);
+          /* trail sets off square to the body, follows the bend point when
+             set, leaning along the tilt */
+          const c = M ? legAt(E, M, tip, T, f, { n: nrm, end: 0 }) : lerpPt(E, tip, f);
           d += circleSub(c[0], c[1], Math.max(3, base * rf));
         });
       }
@@ -817,7 +903,7 @@ export function balloonGeom(el: BalloonEl): BalloonGeom {
       /* the bend lever picks which spike becomes the tail (walks it round
          the burst) and curves the spike's legs through the bend point */
       const bent = tail && tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by] : null;
-      const tAng = tail ? (bent ? Math.atan2(tail.by!, tail.bx!) : Math.atan2(tail.dy, tail.dx)) : null;
+      const tAng = tail ? (bent ? ellipseFootAngle(tail.bx!, tail.by!, rx, ry) : ellipseFootAngle(tail.dx, tail.dy, rx, ry)) : null;
       let tailIdx = -1, best = 1e9;
       const pts: number[][] = [];
       for (let j = 0; j < N * 2; j++) {
@@ -843,16 +929,18 @@ export function balloonGeom(el: BalloonEl): BalloonGeom {
           const mB = [bent[0] + (B[0] - E[0]) * 0.35, bent[1] + (B[1] - E[1]) * 0.35];
           const mA = [bent[0] + (A[0] - E[0]) * 0.35, bent[1] + (A[1] - E[1]) * 0.35];
           const T = tiltFor(tail);
+          /* the spike sets off radially, square to the burst */
+          const nrm = ellipseNormal(cx, cy, rx, ry, E);
           /* walk the polygon so the tail's two legs are the curved segments */
           d = "";
           for (let k = 0; k < n; k++) {
             const i = (tailIdx + 1 + k) % n;      // start just AFTER the tip
             const p = pts[i];
             if (k === 0) d += `M ${fmt(p[0])} ${fmt(p[1])}`;
-            else if (i === tailIdx) d += legD(B, mB, p, T);
+            else if (i === tailIdx) d += legD(B, mB, p, T, { n: nrm, end: 0 });
             else d += ` L ${fmt(p[0])} ${fmt(p[1])}`;
           }
-          d += legD(tip, mA, A, T) + " Z";
+          d += legD(tip, mA, A, T, { n: nrm, end: 1 }) + " Z";
         } else d = linePath(pts);
       } else d = linePath(pts);
       return {
