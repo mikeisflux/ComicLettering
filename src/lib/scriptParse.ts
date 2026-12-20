@@ -22,6 +22,19 @@
                                                    are art notes and skipped
      TEXT BOXES (black, white text):               caption blocks — each
      Upper left: "Year 78 of the Reich."           labelled line is a box
+     [PAGE 1] / **PANEL 2** / (Page 3)             boxed/markdown headers
+     Panel 1 (Top third — wide establishing):      panel header with a
+                                                   layout note
+     LAYOUT: … / TIME CUT: … / THE LIGHT: …        description labels
+     Josh: "You're cold."  [earpiece]              quoted dialogue with a
+     Mary Jo: "…"  [barely above a whisper]        trailing delivery note
+                                                   (→ radio / whisper)
+     Mary Jo (thought bubble): *Twelve days…*      thoughts in asterisks
+     DEAD SEXY / Issue #3 / Written by …           front matter above the
+                                                   first page: never copy
+   In a script that quotes its dialogue, an unquoted "LABEL: prose" line
+   is description and an unquoted sentence under a closed quote is a stage
+   direction ("The unfinished sentence fills the room.").
 
    Kinds map straight onto BalloonKind (plus "sfx" for lettering). Prose
    panel descriptions are skipped; a bare line continues the previous
@@ -93,7 +106,7 @@ const speakerLineRx = /^\s*(?:\d{1,3}[.)]?\s+)?([A-Z][A-Z0-9 .'’&\-/]{0,27}?)\
 const SFX_SPEAKER = /^(SFX|S\.?F\.?X\.?|SOUND(?: ?FX| EFFECTS?)?|FX|EFX|SND|ONOMATOPOEIA)$/;
 /* "LABEL: prose" lines that describe the ART, never a balloon — a full
    artist script is mostly these */
-const DESCRIPTION_SPEAKER = /^(SHOT|SHOTS|LIGHTING|LIGHT|SKY|LANDSCAPE|ENVIRONMENT|ENV|VIEW|HANDS|LAYOUT|LAYOUTS|ACTION|DESCRIPTION|DESC|SETTING|CAMERA|ANGLE|BACKGROUND|FOREGROUND|BG|FG|NOTE|NOTES|ART|ART NOTE|ART NOTES|ARTIST NOTE|ARTIST NOTES|ARTIST|COLOR|COLORS|COLOR|COLORS|COLOR NOTE|COLOR NOTES|COLOR TRANSITION|MOOD|TONE|EXPRESSION|EXPRESSIONS|COSTUME|COSTUMES|WARDROBE|PROPS|PROP|DETAILS|DETAIL|CHARACTERS|CHARACTER|COMPOSITION|KEY ELEMENT|KEY ELEMENTS|VISUAL MOTIF|VISUAL|VISUALS|FOCUS|BEAT|EMOTION|EFFECT|EFFECTS|VFX|REFERENCE|REFERENCES|REF|STAGING|BLOCKING|POSE|POSES|WEATHER|PLACE|TRANSITION|PANEL DESCRIPTION|PANEL DESC|SCENE|MUSIC|SOUND DESIGN|CONTINUITY|INSET|PAGE NOTE|PAGE NOTES|DIALOGUE NOTE|LETTERING NOTE|LETTERING NOTES|LETTERER NOTE|LETTERER|EDITOR|EDITOR NOTE|WRITER NOTE)$/;
+const DESCRIPTION_SPEAKER = /^(TIME CUT|SMASH CUT|MATCH CUT|JUMP CUT|CUT|INTERCUT|SHOT|SHOTS|LIGHTING|LIGHT|SKY|LANDSCAPE|ENVIRONMENT|ENV|VIEW|HANDS|LAYOUT|LAYOUTS|ACTION|DESCRIPTION|DESC|SETTING|CAMERA|ANGLE|BACKGROUND|FOREGROUND|BG|FG|NOTE|NOTES|ART|ART NOTE|ART NOTES|ARTIST NOTE|ARTIST NOTES|ARTIST|COLOR|COLORS|COLOR|COLORS|COLOR NOTE|COLOR NOTES|COLOR TRANSITION|MOOD|TONE|EXPRESSION|EXPRESSIONS|COSTUME|COSTUMES|WARDROBE|PROPS|PROP|DETAILS|DETAIL|CHARACTERS|CHARACTER|COMPOSITION|KEY ELEMENT|KEY ELEMENTS|VISUAL MOTIF|VISUAL|VISUALS|FOCUS|BEAT|EMOTION|EFFECT|EFFECTS|VFX|REFERENCE|REFERENCES|REF|STAGING|BLOCKING|POSE|POSES|WEATHER|PLACE|TRANSITION|PANEL DESCRIPTION|PANEL DESC|SCENE|MUSIC|SOUND DESIGN|CONTINUITY|INSET|PAGE NOTE|PAGE NOTES|DIALOGUE NOTE|LETTERING NOTE|LETTERING NOTES|LETTERER NOTE|LETTERER|EDITOR|EDITOR NOTE|WRITER NOTE)$/;
 /* in-art writing — a poster, a sign, a chyron — is drawn, not lettered */
 /* a "label:" that is really a camera direction or a note — "Wide shot:",
    "Over the shoulder shot from the Cloaked Figure's POV:", "Full width
@@ -110,9 +123,12 @@ const DIALOGUE_HEADER = /^(DIALOGUE|DIALOG|BALLOONS|LETTERING|COPY|TEXT)\s*:\s*(
 const NOTHING = /^(none|nothing|n\/a|nil|silent|silence|no (dialogue|dialog|sfx|copy|balloons?|text|lettering)|-+|—)\b[.!]*\s*(silent\.?)?$/i;
 
 /* drop the quotation marks a writer wraps dialogue in — only an outer
-   pair, so "Yes." "No." (two quoted sentences) keeps its inner marks */
+   pair, so "Yes." "No." (two quoted sentences) keeps its inner marks.
+   Thoughts written *between asterisks* (or _underscores_) lose those too. */
 function unquote(t: string): string {
-  const s = t.trim();
+  let s = t.trim();
+  const em = s.match(/^(\*{1,2}|_{1,2})(.+)\1$/s);
+  if (em) s = em[2].trim();
   const open = /^["“”„«]/.test(s), close = /["“”»]$/.test(s);
   if (!open || !close || s.length < 2) return s;
   const inner = s.slice(1, -1);
@@ -141,11 +157,16 @@ function looksLikeSfx(line: string): boolean {
 
 /* the parenthetical / speaker cue → balloon kind (+ flags) */
 function resolveKind(speaker: string, cue: string, text: string): { kind: ScriptKind; link: boolean; off: boolean; text: string } {
-  const c = cue.toLowerCase();
+  /* "[earpiece]", "[whispering into earpiece]", "[barely audible]" after
+     the line — a delivery note, read as a cue; "[would this hit harder as
+     a question?]" is an editor's note and matches no cue, so it is only
+     dropped from the copy */
+  const notes = [...text.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]).join(" ");
+  const c = (cue + (notes ? " " + notes : "")).toLowerCase();
   let kind: ScriptKind = "speech";
   let link = /\b(link(ed)?|cont'?d|continued|continuing|cont|secondary|second(ary)? balloon|tail(ed)? balloon|same balloon)\b/.test(c);
-  let off = /\b(off|o\.?p\.?|o\.?s\.?|o\/p|off[- ]?panel|off[- ]?screen|out of (panel|frame|shot|view)|from off)\b/.test(c);
-  /* "[would this hit harder as a question?]" — an editor's note, not copy */
+  /* a bare "off" only when it IS the cue — "cutting Josh off" is not */
+  let off = /^(off|o\.?p\.?|o\.?s\.?)$|\b(o\.?p\.?|o\.?s\.?|o\/p|off[- ]?panel|off[- ]?screen|out of (panel|frame|shot|view)|from off)\b/.test(c.trim());
   let body = text.replace(/\s*\[[^\]]*(\]|$)/g, "").trim();
 
   /* an inline cue at the START of the dialogue — "(thinking) He's lying." */
@@ -165,8 +186,8 @@ function resolveKind(speaker: string, cue: string, text: string): { kind: Script
   }
   else if (CAPTION_SPEAKER.test(speaker) || /\b(caption|cap|narration|narrat|v\.?o\.?|voice ?over|box|title)\b/.test(c)) kind = "caption";
   else if (/\b(thought|thinks?|thinking|internal|inner|to (him|her|them)self)\b/.test(c)) kind = "thought";
-  else if (/\b(whisper(s|ing|ed)?|quiet(ly)?|soft(ly)?|small|mutter(s|ing|ed)?|hush(ed)?|under (his|her|their) breath|low|sotto)\b/.test(c)) kind = "whisper";
-  else if (/\b(electronic|radio|phone|telephone|television|tv|speaker|intercom|comms?|static|broadcast|transmission|robot(ic)?|computer|filtered|p\.a\.|pa)\b/.test(c)) kind = "double";
+  else if (/\b(whisper(s|ing|ed)?|quiet(ly)?|soft(ly)?|small|mutter(s|ing|ed)?|hush(ed)?|under (his|her|their) breath|barely audible|low|sotto)\b/.test(c)) kind = "whisper";
+  else if (/\b(electronic|radio|phone|telephone|television|tv|speaker|intercom|comms?|commlink|earpiece|earbuds?|headset|walkie|static|broadcast|transmission|robot(ic)?|computer|filtered|p\.a\.|pa)\b/.test(c)) kind = "double";
   else if (/\b(burst|roar(s|ing)?|bellow(s|ing)?|shriek(s|ing)?|scream(s|ing)?|yell(s|ing)?|shout(s|ing)?|loud(ly)?|angry|furious|big|huge|explosive)\b/.test(c)) kind = "shout";
   else if (/\b(weak(ly)?|sick|dying|shaky|scared|nervous(ly)?|trembling|frightened|terrified|strained|pained)\b/.test(c)) kind = "rough";
   else if (/\b(buzz(ing)?|electric|vibrat(e|es|ing)|jagged|distort(ed)?)\b/.test(c)) kind = "buzz";
@@ -192,10 +213,35 @@ function splitSpeaker(speaker: string): { speaker: string; cue: string } {
   return { speaker: m[1].trim(), cue: m[2].toLowerCase() };
 }
 
+/* "[PAGE 1]", "**PANEL 2**", "(Page 3)", "## PAGE 4" — headers a writer
+   boxed in brackets or markdown; the decoration comes off for the header
+   tests only */
+const hdrText = (line: string) => line.replace(/^[\[(*#_>\s]+/, "").replace(/[\])*_\s]+$/, "");
+
 export function parseScript(src: string): ScriptItem[] {
   const items: ScriptItem[] = [];
   const lines = src.split(/\r?\n/).map((l) => l.replace(/\t/g, " ").trim());
   let page = 1, panel = 1, seenPage = false;
+  /* front matter — title, issue, credits — above the first page header is
+     never copy ("DEAD SEXY" over "Issue #3" read as a speaker and a line) */
+  const firstPage = lines.findIndex((l) => pageRx.test(hdrText(l)));
+  /* a script that wraps its dialogue in quotes ("Josh: "You're cold.")
+     tells us what is NOT a line: a label with unquoted prose after it
+     ("THE PARKING AREA: cracked asphalt…") is description, and a bare
+     unquoted sentence under a closed quote ("The unfinished sentence fills
+     the room.") is a stage direction, not more of the speech */
+  let quotedN = 0, lineN = 0;
+  for (const l of lines) {
+    const m = l.match(lineRx);
+    if (!m || !(m[5] || "").trim()) continue;
+    const sp = cleanSpeaker(m[1]);
+    if (SFX_SPEAKER.test(sp) || DESCRIPTION_SPEAKER.test(sp) || DESCRIPTION_WORDS.test(sp)) continue;
+    lineN++;
+    if (/^["“„«*_]/.test(m[5].trim())) quotedN++;
+  }
+  const quotedMode = quotedN >= 5 && quotedN / lineN >= 0.7;
+  /* the raw text last pushed ended with a closing quote */
+  let lastClosed = false;
   /* a full artist script marks its balloons with DIALOGUE: — then ONLY the
      lines under that marker (until the next header/SFX) are dialogue, and
      "FREYA: tall, blonde…" above it is her description, not her line */
@@ -212,7 +258,7 @@ export function parseScript(src: string): ScriptItem[] {
   let continuing = false;
 
   const nextNonBlank = (i: number) => { for (let j = i + 1; j < lines.length; j++) if (lines[j]) return lines[j]; return ""; };
-  const isHeader = (line: string) => pageRx.test(line) || panelRx.test(line) || barePanelRx.test(line) || isShotLine(line);
+  const isHeader = (line: string) => pageRx.test(hdrText(line)) || panelRx.test(hdrText(line)) || barePanelRx.test(hdrText(line)) || isShotLine(line);
 
   /* every character that has spoken with a "NAME:" so far — a later line
      that starts with that name but forgot its colon is still their line */
@@ -233,9 +279,10 @@ export function parseScript(src: string): ScriptItem[] {
         ...(r.link ? { link: true } : {}), ...(r.off ? { off: true } : {}) });
     }
     continuing = true;
+    lastClosed = /["”»*_]\s*(\[[^\]]*\])?\s*$/.test(rawText.trim());
   };
 
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = Math.max(0, firstPage); i < lines.length; i++) {
     const line = lines[i];
     if (!line) { continuing = false; inCaptions = false; if (pending && !pending.speaker) pending = null; continue; }
     /* "Large stylized text:" then “TO BE CONTINUED…” — lettering, even
@@ -243,19 +290,20 @@ export function parseScript(src: string): ScriptItem[] {
     if (pending?.speaker === "SFX" && /^[“"]/.test(line)) { push("SFX", "", line); pending = null; continue; }
 
     /* headers come first — "PANEL 2: Jane walks in." has a colon too */
-    const pm = line.match(pageRx);
+    const hdr = hdrText(line);
+    const pm = hdr.match(pageRx);
     if (pm) {
       const n = num(pm[1]); if (n != null) { page = n; panel = 1; seenPage = true; }
       /* "Page 1, Panel 3" carries the panel too */
       const pn = num(pm[2]); if (pn != null) panel = pn;
       pending = null; continuing = false; inDialogue = false; inCaptions = false; afterScene = false; continue;
     }
-    const nm = line.match(panelRx);
+    const nm = hdr.match(panelRx);
     if (nm) {
       const n = num(nm[1]); panel = n != null ? n : panel + 1;
       pending = null; continuing = false; inDialogue = false; inCaptions = false; continue;
     }
-    const bp = line.match(barePanelRx);
+    const bp = hdr.match(barePanelRx);
     if (bp) { panel = parseInt(bp[1], 10); pending = null; continuing = false; inDialogue = false; continue; }
     if (isShotLine(line)) { pending = null; continuing = false; inDialogue = false; afterScene = true; continue; }
     /* the slugline under a SCENE header — "REBECCA'S APARTMENT" — is a
@@ -331,12 +379,21 @@ export function parseScript(src: string): ScriptItem[] {
       /* "PANEL 2: description" never reaches here (headers above); a
          lone number speaker is a numbering artifact, not a character */
       if (!speaker || /^\d+$/.test(speaker)) { continuing = false; continue; }
-      if (!(m[5] || "").trim()) {
+      const words = (m[5] || "").trim();
+      if (!words) {
         /* "JANE:" alone — the words are on the next line(s) */
         if (!isShotLine(line)) pending = { speaker, cue: m[3] || "" };
         continue;
       }
-      push(speaker, m[3] || "", m[5] || "");
+      const isCopy = SFX_SPEAKER.test(speaker) || CAPTION_SPEAKER.test(speaker) || /^["“„«*_]/.test(words);
+      /* "THE PARKING AREA: Cracked asphalt and chain-link…" — a labelled
+         paragraph of description, not a character */
+      if (!isCopy && /^THE\s/.test(speaker) && words.length > 100) { continuing = false; continue; }
+      /* quoted script: an unquoted paragraph after a name nobody has used
+         yet, or a long one, is description ("THE LIGHT: A single sodium
+         lamp…"); a known speaker's short unquoted line still counts */
+      if (quotedMode && !isCopy && (!known.has(splitSpeaker(speaker).speaker) || words.length > 160)) { continuing = false; continue; }
+      push(speaker, m[3] || "", words);
       continue;
     }
 
@@ -370,6 +427,9 @@ export function parseScript(src: string): ScriptItem[] {
        dialogue); anything else is panel description — skipped */
     if (continuing && items.length) {
       const last = items[items.length - 1];
+      /* in a quoted script the closing quote ended the speech — a bare
+         sentence after it is a stage direction */
+      if (quotedMode && lastClosed && !/^["“„«*_]/.test(line)) { continuing = false; continue; }
       /* a wrapped line of the same speech, not the next paragraph of
          panel description: short, and not opening like a camera direction */
       const wrapped = line.length <= 200
