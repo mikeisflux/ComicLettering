@@ -148,7 +148,7 @@ export function renderJoinBands(
         bodyD: balloonGeom({ ...base, tail: null, band: false, attachTo: null }).d,
         color: base.fill.a,
         tf: `translate(${l.child.w / 2 + rx} ${l.child.h / 2 + ry}) rotate(${base.rot - l.child.rot}) translate(${-base.w / 2} ${-base.h / 2})`,
-        stroke: base.stroke, strokeW: base.strokeW,
+        stroke: base.stroke, strokeW: base.strokeW, dash: bg.dash,
       };
       const jg = joinGroupRect(page, l.child);
       const joinRect = jg ? { x: jg.x - l.child.x, y: jg.y - l.child.y, w: jg.w, h: jg.h } : null;
@@ -409,7 +409,7 @@ export function renderEl(ed: EditorCtx, el: El) {
         tf: `translate(${el.w / 2 + rx} ${el.h / 2 + ry}) rotate(${base.rot - el.rot}) translate(${-base.w / 2} ${-base.h / 2})`,
         /* apart: partner redraws with its outline so the band tucks under;
            overlapping: fills union with no divider */
-        ...(aabbOverlap(el, base) ? {} : { stroke: base.stroke, strokeW: base.strokeW }),
+        ...(aabbOverlap(el, base) ? {} : { stroke: base.stroke, strokeW: base.strokeW, dash: bg.dash }),
       };
     }
     const g = balloonGeom(bEl);

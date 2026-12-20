@@ -54,13 +54,15 @@ export function addAttachedBubble(ed: EditorCtx) {
   let x = b.x + Math.round(b.w * 0.55);
   const y = Math.max(0, Math.min(p.h - h, b.y + Math.round(b.h * 1.06)));
   if (x + w > p.w) x = Math.max(0, b.x - Math.round(w * 0.9));
-  const el = makeBalloon(b.kind, x, y, w, h);
-  el.fill = JSON.parse(JSON.stringify(b.fill));
-  el.stroke = b.stroke;
-  el.strokeW = b.strokeW;
-  el.shadow = b.shadow;
-  el.ts = { ...b.ts };
-  if (b.kind === "custom") { el.pts = b.pts; el.tailStyle = b.tailStyle; }
+  /* the add-on is a CLONE of the parent — kind (a whisper's dashes, a
+     burst's spikes), fill, outline, shadow, shape glow, lettering style,
+     rotation, opacity, custom outline — with only its own box, words and
+     link. Copying a hand-picked list of fields missed whatever the list
+     forgot (the shape glow, the rotation), so the add-on did not match. */
+  const fresh = makeBalloon(b.kind, x, y, w, h);
+  const el: BalloonEl = { ...(JSON.parse(JSON.stringify(b)) as BalloonEl), id: fresh.id, x, y, w, h, text: "", locked: false, hidden: false };
+  delete el.runs;
+  delete el.img;
   el.attachTo = b.id;
   /* straight connector by default — NO seeded bend; the band only curves
      when the user drags the middle handle */

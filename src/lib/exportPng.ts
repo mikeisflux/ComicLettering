@@ -1263,11 +1263,15 @@ function drawJoinBand(ctx: CanvasRenderingContext2D, page: Page, link: JoinLink)
     ctx.fill(new Path2D(g.bandFill));
   }
   if (g.bandEdges && el.strokeW > 0) {
+    /* the band's sides are inked like this balloon's outline (a whisper's
+       dashes) — the editor's JoinBandShape does the same */
     ctx.strokeStyle = el.stroke;
     ctx.lineWidth = el.strokeW;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+    ctx.setLineDash(g.dash ?? []);
     ctx.stroke(new Path2D(g.bandEdges));
+    ctx.setLineDash([]);
   }
   /* partner's speaker-tail WEDGE (tailed shape XOR plain body, evenodd) on
      top of the band — the opening into the partner's body stays untouched */
@@ -1298,7 +1302,9 @@ function drawJoinBand(ctx: CanvasRenderingContext2D, page: Page, link: JoinLink)
     ctx.strokeStyle = base.stroke;
     ctx.lineWidth = base.strokeW;
     ctx.lineJoin = "round";
+    ctx.setLineDash(bg.dash ?? []);    // the partner's own outline style
     ctx.stroke(tailP);
+    ctx.setLineDash([]);
     ctx.restore();
   }
   ctx.restore();

@@ -8,7 +8,9 @@ import { fillOverlayTile, fillOverlayURL, isRepeating } from "@/lib/fills";
 
 /* ---------------- balloon SVG ---------------- */
 
-export interface MergeBaseInfo { d: string; bodyD?: string; color: string; tf: string; stroke?: string; strokeW?: number }
+/* `dash`: the partner's outline dash (a whisper's), so its redrawn tail
+   wedge keeps it */
+export interface MergeBaseInfo { d: string; bodyD?: string; color: string; tf: string; stroke?: string; strokeW?: number; dash?: number[] | null }
 
 export function BalloonShape({ el, mergeBase, imgSrc, joinRect }: {
   el: BalloonEl; mergeBase?: MergeBaseInfo | null; imgSrc?: string | null;
@@ -195,8 +197,10 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
       {/* fill covers both outline crossings — both openings stay clear */}
       <path d={g.bandFill} fill={fillRef} stroke="none" />
       {g.bandEdges && el.strokeW > 0 && (
+        /* the band's sides are inked like this balloon's outline — dashed
+           between whisper bubbles, so the whole chain reads as one style */
         <path d={g.bandEdges} fill="none" stroke={el.stroke} strokeWidth={el.strokeW}
-          strokeLinejoin="round" strokeLinecap="round" />
+          strokeLinejoin="round" strokeLinecap="round" strokeDasharray={g.dash ? g.dash.join(" ") : undefined} />
       )}
       {wedge && (
         /* partner's speaker-tail wedge ON TOP of the band: same fill color
@@ -206,7 +210,8 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
           <path d={mergeBase.d} transform={mergeBase.tf}
             fill={f.kind === "gradient" && joinRect ? fillRef : mergeBase.color} />
           <path d={mergeBase.d} transform={mergeBase.tf} fill="none"
-            stroke={mergeBase.stroke} strokeWidth={mergeBase.strokeW} strokeLinejoin="round" />
+            stroke={mergeBase.stroke} strokeWidth={mergeBase.strokeW} strokeLinejoin="round"
+            strokeDasharray={mergeBase.dash ? mergeBase.dash.join(" ") : undefined} />
         </g>
       )}
     </svg>
