@@ -22,7 +22,7 @@ export interface Oval { cx: number; cy: number; rx: number; ry: number }
    bumps ride OUTSIDE its 0.88 base ellipse; a burst's inner points sit at
    0.74 / 0.68 of the radius) */
 const INNER: Partial<Record<BalloonEl["kind"], number>> = {
-  speech: 1, whisper: 1, sketch: 1, rough: 1, buzz: 0.96,
+  speech: 1, whisper: 1, sketch: 1, rough: 0.92, buzz: 0.96,
   double: 0.88, emitter: 0.88, thought: 0.88, cosmic: 0.9,
   shout: 0.74, burst2: 0.68,
 };

@@ -440,8 +440,11 @@ function ellipseTailPath(
     legD(B, mB, tip, T, { n: nrm, end: 0 }) + legD(tip, mA, A, T, { n: nrm, end: 1 }) + " Z";
 }
 
+/* "rough": a hand-drawn outline — slow lumps around the ring (the tray
+   icon's look). "sketchy": the faint second pass of the Sketchy kind, a
+   near-ellipse with a little hand jitter. "buzz": the zigzag ring. */
 function jitterRing(
-  el: BalloonEl, mode: "rough" | "buzz",
+  el: BalloonEl, mode: "rough" | "buzz" | "sketchy",
   tail: { dx: number; dy: number; bx?: number; by?: number; tx?: number; ty?: number } | null
 ): string {
   const w = el.w, h = el.h, cx = w / 2, cy = h / 2, rx = w / 2, ry = h / 2;
@@ -450,14 +453,19 @@ function jitterRing(
   const bent = tail && tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by] : null;
   const t = tail ? (bent ? ellipseFootAngle(tail.bx!, tail.by!, rx, ry) : ellipseFootAngle(tail.dx, tail.dy, rx, ry)) : 0;
   const delta = tail ? 0.1 : 0;
-  const K = mode === "buzz" ? 40 : 20;
+  const K = mode === "buzz" ? 40 : mode === "rough" ? 28 : 20;
   const rnd = prng(mode === "buzz" ? 77 : 13);
+  /* rough: three slow waves with seeded phases — the lumps of a line
+     drawn by hand, the same every render (±2.5% random jitter alone read
+     as a plain ellipse: "the rough balloon doesn't work") */
+  const p1 = rnd() * Math.PI * 2, p2 = rnd() * Math.PI * 2, p3 = rnd() * Math.PI * 2;
   const span = Math.PI * 2 - delta * 2;
   const pts: number[][] = [];
   for (let i = 0; i <= K; i++) {
     const a = t + delta + (i / K) * span;
     let f: number;
     if (mode === "buzz") f = i % 2 === 0 ? 1 : 0.93;
+    else if (mode === "rough") f = 1 + 0.045 * Math.sin(3 * a + p1) + 0.03 * Math.sin(5 * a + p2) + 0.018 * Math.sin(8 * a + p3) + (rnd() - 0.5) * 0.02;
     else f = 1 + (rnd() - 0.5) * 0.05;
     pts.push(ellipsePt(cx, cy, rx * f, ry * f, a));
   }
@@ -840,7 +848,7 @@ export function balloonGeom(el: BalloonEl): BalloonGeom {
       /* skritchy pen: clean line plus a jittered second pass */
       return {
         d: ellipseTailPath(el, "smooth"),
-        d2: jitterRing(el, "rough", tail),
+        d2: jitterRing(el, "sketchy", tail),
         textRect: ellipseRect, dash: null,
       };
     }
