@@ -89,7 +89,7 @@ Lettering warps two ways: arc/bend controls in the format bar, and the envelope 
 
 ### Fills, outlines, glows
 
-Letters take solid colors, two-color and multi-stop gradients, textures and halftones; outlines have their own width and color; brush edges and glows finish the look (the two glow buttons in the format bar open a picker: one for the lettering, one that halos the speech bubble itself) — the Lightning glow adds forked purple bolts crackling off the letter edges, and Soft/Normal/Strong/Blazing sets how far they reach. Nearly 100 ready lettering styles apply from the Styles panel.
+Words in a balloon wrap to its oval, the way hand lettering does: short lines at the top and bottom, the longest across the middle, with the same margin all the way round — on the single-page and spread canvases, in thumbnails and in every export alike (the lines are laid out by one routine, so screen and print break identically). While you are typing, the words sit in a plain block and settle into the oval the moment you click away. Letters take solid colors, two-color and multi-stop gradients, textures and halftones; outlines have their own width and color; brush edges and glows finish the look (the two glow buttons in the format bar open a picker: one for the lettering, one that halos the speech bubble itself) — the Lightning glow adds forked purple bolts crackling off the letter edges, and Soft/Normal/Strong/Blazing sets how far they reach. Nearly 100 ready lettering styles apply from the Styles panel.
 
 ### Custom colors and the eyedropper
 

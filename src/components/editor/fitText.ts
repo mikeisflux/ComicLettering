@@ -8,7 +8,33 @@
    command (balanceRag) changes the text. ops.ts re-exports these. */
 import { BalloonEl, FONTS, TAILLESS_KINDS, TextEl, TextStyle, clamp, textStretch } from "@/lib/model";
 import { balloonGeom } from "@/lib/geometry";
+import { textOval } from "@/lib/ovalText";
 import { EditorCtx } from "./ctx";
+import { ovalLayoutFor } from "./OvalText";
+
+/* Oval balloons wrap their words to the oval (lib/ovalText), so the box
+   the rectangle-based estimate asks for is roomier than the words need:
+   shrink it (same aspect) while the oval layout still holds every line,
+   or grow it if the estimate was somehow short. */
+function tightenToOval(el: BalloonEl, w: number, h: number, pageW: number, pageH: number): { w: number; h: number } {
+  const fits = (pw: number, ph: number) => {
+    const lay = ovalLayoutFor({ ...el, w: pw, h: ph });
+    return !lay || !lay.overflow;
+  };
+  let cw = w, ch = h;
+  if (!fits(cw, ch)) {
+    for (let i = 0; i < 12 && !fits(cw, ch); i++) {
+      cw = Math.min(pageW, Math.round(cw * 1.05)); ch = Math.min(pageH, Math.round(ch * 1.05));
+    }
+    return { w: cw, h: ch };
+  }
+  for (let i = 0; i < 16; i++) {
+    const nw = Math.round(cw * 0.96), nh = Math.round(ch * 0.96);
+    if (nw < 60 || nh < 44 || !fits(nw, nh)) break;
+    cw = nw; ch = nh;
+  }
+  return { w: cw, h: ch };
+}
 
 /* a hidden measuring node that mirrors on-canvas lettering layout */
 function makeMeasurer(ts: TextStyle): HTMLDivElement {
@@ -209,6 +235,12 @@ export function fitBalloonToText(ed: EditorCtx) {
         newW = clamp(Math.round(lineW + ts.size * 0.6), 40, page.w);
         newH = clamp(Math.round((lineH + ts.size * 0.4) * textStretch(ts)), 24, page.h);
       }
+    }
+    /* an oval balloon: the words wrap to the oval, so take the box in
+       (or out) until the oval layout just holds them */
+    if (el.type === "balloon" && textOval(el)) {
+      const t = tightenToOval(el, newW, newH, page.w, page.h);
+      newW = t.w; newH = t.h;
     }
     /* keep each item centered where it was while it resizes */
     const cx = el.x + el.w / 2, cy = el.y + el.h / 2;

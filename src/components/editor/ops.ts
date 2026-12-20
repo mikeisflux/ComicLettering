@@ -9,6 +9,8 @@ import {
   pageMargins, rotVec,
   makePanel, makeText, solid, uid, textStretch } from "@/lib/model";
 import { balloonGeom, arcTextLayout } from "@/lib/geometry";
+import { textOval } from "@/lib/ovalText";
+import { ovalLayoutFor } from "./OvalText";
 import { Warp, isWarped } from "@/lib/warp";
 import {
   artIdTaken, artUrl, ensureArt, fmtBytes, holdArt, noteArtId, putArt,
@@ -748,6 +750,15 @@ function fitSize(page: Page, el: BalloonEl, text: string, growOnly: boolean, wra
     const h2 = growOnly ? Math.max(h, nextH) : nextH;
     if (Math.abs(w2 - w) < 2 && Math.abs(h2 - h) < 2) { w = w2; h = h2; break; }
     w = w2; h = h2;
+  }
+  /* an oval balloon wraps its words to the oval: make sure that layout
+     holds every line too, growing a little at a time if it does not */
+  if (textOval(el)) {
+    for (let i = 0; i < 10; i++) {
+      const lay = ovalLayoutFor({ ...el, text, runs: undefined, w, h });
+      if (!lay || !lay.overflow) break;
+      w = Math.min(page.w, Math.round(w * 1.05)); h = Math.min(page.h, Math.round(h * 1.05));
+    }
   }
   return { w, h };
 }

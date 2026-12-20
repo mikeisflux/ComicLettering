@@ -12,6 +12,8 @@ import { BalloonShape, JoinBandShape, MergeBaseInfo } from "./BalloonShape";
 import { EditorCtx } from "./ctx";
 import { WarpedText } from "./WarpedText";
 import { RasterText } from "./RasterText";
+import { OvalText, ovalLayoutFor } from "./OvalText";
+import { textOval } from "@/lib/ovalText";
 import { glowByKey } from "@/lib/glows";
 import { FLAT, Warp, isWarped, warpBounds, warpPoint } from "@/lib/warp";
 import {
@@ -416,6 +418,9 @@ export function renderEl(ed: EditorCtx, el: El) {
     const [tx, ty, tw, th] = g.textRect;
     const editing = editingId === el.id;
     const bolt = !!glowByKey(el.ts.glow).bolt;
+    /* a balloon's words wrap to its OVAL (lib/ovalText) — the exporter
+       lays the same lines out, so screen and print break alike */
+    const oval = textOval(el);
     /* joined group: fills span the whole group so styles flow across the join */
     const jg = joinGroupRect(page!, el);
     const joinRect = jg ? { x: jg.x - el.x, y: jg.y - el.y, w: jg.w, h: jg.h } : null;
@@ -432,11 +437,13 @@ export function renderEl(ed: EditorCtx, el: El) {
           onBlur={() => editing && !clipboardReadInFlight() && finishEditing()}
           onInput={editing ? (e) => onLetteringInput(ed, el.id, e.currentTarget) : undefined}
           onPaste={editing ? onLetteringPaste : undefined}
-        >{editing || bolt ? null : el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}</div>
+        >{editing || bolt ? null
+          : oval ? <OvalText el={el} rect={[tx, ty, tw, th]} />
+          : el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}</div>
         {/* a Lightning glow is drawn from the letters' mask — through the
             exporter's own routine, so the screen matches the print */}
-        {!editing && bolt && <RasterText ts={el.ts} text={el.text} runs={el.runs} rect={[tx, ty, tw, th]} warp={0} zoom={zoom} />}
-        {!editing && textOverflows(el.ts, el.text, tw, th) && (
+        {!editing && bolt && <RasterText ts={el.ts} text={el.text} runs={el.runs} rect={[tx, ty, tw, th]} warp={0} zoom={zoom} oval={oval} />}
+        {!editing && (oval ? !!ovalLayoutFor(el)?.overflow : textOverflows(el.ts, el.text, tw, th)) && (
           /* chrome, not artwork: counter-scale so it stays legible at any zoom */
           <div className="ovfBadge" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}
             title="More text than this balloon can hold — resize it or shorten the line">+</div>

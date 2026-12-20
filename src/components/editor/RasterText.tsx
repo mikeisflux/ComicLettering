@@ -9,6 +9,7 @@ import { TextRun, TextStyle, textStretch } from "@/lib/model";
 import { drawStyledText } from "@/lib/exportPng";
 import { boltReach } from "@/lib/lightning";
 import { glowPasses, glowReach } from "@/lib/glows";
+import type { Oval } from "@/lib/ovalText";
 
 export function rasterPad(ts: TextStyle): number {
   /* stretched lettering stretches its halo and bolts too; the halo's reach
@@ -17,13 +18,15 @@ export function rasterPad(ts: TextStyle): number {
   return Math.ceil((ts.size * 0.8 + Math.max(ts.size * boltReach(ts.glowW ?? 1) * 1.1, halo) + ts.outlineW * 2) * Math.max(1, textStretch(ts)));
 }
 
-export function RasterText({ ts, text, runs, rect, warp, zoom }: {
+export function RasterText({ ts, text, runs, rect, warp, zoom, oval }: {
   ts: TextStyle; text: string; runs?: TextRun[]; rect: [number, number, number, number]; warp: number; zoom: number;
+  /* a balloon's oval (balloon-local) — the words wrap to it, as everywhere */
+  oval?: Oval | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [x, y, w, h] = rect;
   const pad = rasterPad(ts);
-  const sig = JSON.stringify([text, ts, runs, w, h, warp, zoom]);
+  const sig = JSON.stringify([text, ts, runs, w, h, warp, zoom, oval]);
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
@@ -34,7 +37,10 @@ export function RasterText({ ts, text, runs, rect, warp, zoom }: {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    drawStyledText(ctx, ts, text, [pad, pad, w, h], warp, runs);
+    /* the oval is balloon-local; this canvas starts `pad` before the text
+       rect's corner (x, y) */
+    drawStyledText(ctx, ts, text, [pad, pad, w, h], warp, runs,
+      oval ? { cx: oval.cx - x + pad, cy: oval.cy - y + pad, rx: oval.rx, ry: oval.ry } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
   return (

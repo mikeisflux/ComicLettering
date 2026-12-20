@@ -8,6 +8,7 @@ import { balloonGeom, arcTextLayout } from "./geometry";
 import { paintFill } from "./fills";
 import { BrushKey, brushScale, brushTile } from "./brushes";
 import { glowByKey, glowChain, glowPasses, glowReach, pathBounds, shapeGlowSize } from "./glows";
+import { Oval, textOval, wrapOval, wrapOvalRuns } from "./ovalText";
 import { boltReach, boltSeed, drawBolts } from "./lightning";
 import { Warp, drawWarped, isWarped, warpBounds, warpCells, warpStretch } from "./warp";
 import { canvasFilterSupported, pixelFilter } from "./canvasCompat";
@@ -99,7 +100,7 @@ function wrapLines(
    crossbar-I — matching the DOM editor's run rendering. */
 function drawRichText(
   ctx: CanvasRenderingContext2D, ts: TextStyle, runs: TextRun[],
-  rect: [number, number, number, number]
+  rect: [number, number, number, number], oval?: Oval | null,
 ) {
   const [rx, ry, rw, rh] = rect;
   const fam = FONTS[ts.font]?.css || FONTS.comicneue.css;
@@ -167,8 +168,37 @@ function drawRichText(
   if (curLine.length || lines.length === 0) pushLine(false);
 
   const lineH = ts.size * (ts.lineHeight ?? 1.05);
+  /* a balloon: throw the boxed lines away and wrap to the oval instead,
+     with the same cluster measures; each line then has its own span */
+  let lineL = (_i: number) => rx, lineMax = (_i: number) => rw;
+  let yTop: number | null = null;
+  if (oval) {
+    const lay = wrapOvalRuns(
+      (ch, b, i) => { ctx.font = fontFor(b, i); return ctx.measureText(ch).width + tr; },
+      runs, oval, lineH, !!ts.caps,
+      ts.crossbarI ? (t) => applyCrossbarI(t, ts.font, ts.crossbarAll) : undefined,
+    );
+    lines.length = 0; hardBreak.length = 0;
+    for (const l of lay.lines) {
+      const toks: Tok[] = [];
+      for (const seg of l.segs) {
+        for (const piece of seg.t.split(/( +)/)) {
+          if (!piece) continue;
+          if (/^ +$/.test(piece)) { for (let k = 0; k < piece.length; k++) toks.push({ type: "space", w: spaceW }); continue; }
+          const cls: Cl[] = (piece.match(/\P{M}\p{M}*/gu) || []).map((ch) => ({ ch, b: !!seg.b, i: !!seg.i, u: !!seg.u }));
+          toks.push({ type: "word", clusters: cls, w: cls.reduce((s, c) => s + measure(c), 0) });
+        }
+      }
+      lines.push(toks);
+    }
+    hardBreak.push(...lay.hard);
+    const spans = lay.lines;
+    lineL = (i) => lay.oval.cx - spans[i].max / 2;
+    lineMax = (i) => spans[i].max;
+    yTop = lay.y0;
+  }
   const blockH = lines.length * lineH;
-  const y0 = ry + rh / 2 - blockH / 2 + lineH / 2;
+  const y0 = yTop != null ? yTop + lineH / 2 : ry + rh / 2 - blockH / 2 + lineH / 2;
   let fill: string | CanvasGradient = ts.fillA;
   if (ts.fillB) {
     /* the DOM paints this gradient across the whole text BOX
@@ -196,8 +226,8 @@ function drawRichText(
        last line of the block, nor on a line that ends at a forced break */
     const justifyThis = ts.align === "justify" && li < lines.length - 1 && !hardBreak[li];
     const spaceCount = line.reduce((n, t) => n + (t.type === "space" ? 1 : 0), 0);
-    const extraPerSpace = justifyThis && spaceCount > 0 ? (rw - lineW) / spaceCount : 0;
-    let x = ts.align === "center" ? rx + (rw - lineW) / 2 : ts.align === "right" ? rx + rw - lineW : rx;
+    const extraPerSpace = justifyThis && spaceCount > 0 ? (lineMax(li) - lineW) / spaceCount : 0;
+    let x = ts.align === "center" ? lineL(li) + (lineMax(li) - lineW) / 2 : ts.align === "right" ? lineL(li) + lineMax(li) - lineW : lineL(li);
     const lineX0 = x;
     let hasWord = false;
     for (const tok of line) {
@@ -300,7 +330,10 @@ function drawWarpedText(
 
 export function drawStyledText(
   ctx: CanvasRenderingContext2D, ts: TextStyle, text: string,
-  rect: [number, number, number, number], warp = 0, runs?: TextRun[]
+  rect: [number, number, number, number], warp = 0, runs?: TextRun[],
+  /* a word balloon's lettering wraps to its OVAL (see lib/ovalText) —
+     the editor's OvalText lays the same lines out */
+  oval?: Oval | null,
 ) {
   /* A brush is a mask over the finished lettering, so the whole block —
      fill, gradient, outline and shadow alike — is drawn to a scratch canvas
@@ -315,7 +348,8 @@ export function drawStyledText(
     const [rx, ry, rw, rh] = rect;
     ctx.save();
     ctx.translate(rx, ry); ctx.scale(1, st); ctx.translate(-rx, -ry);
-    drawStyledText(ctx, { ...ts, stretch: undefined }, text, [rx, ry, rw, rh / st], warp, runs);
+    const o = oval ? { cx: oval.cx, cy: ry + (oval.cy - ry) / st, rx: oval.rx, ry: oval.ry / st } : null;
+    drawStyledText(ctx, { ...ts, stretch: undefined }, text, [rx, ry, rw, rh / st], warp, runs, o);
     ctx.restore();
     return;
   }
@@ -342,7 +376,7 @@ export function drawStyledText(
     if (sctx) {
       sctx.scale(fs, fs);
       sctx.translate(-rx, -ry);
-      drawStyledText(sctx, { ...ts, env: undefined }, text, rect, warp, runs);
+      drawStyledText(sctx, { ...ts, env: undefined }, text, rect, warp, runs, oval);
       ctx.save();
       ctx.translate(rx, ry);
       /* mesh density from the OUTPUT size in device pixels */
@@ -370,7 +404,7 @@ export function drawStyledText(
       if (sctx) {
         sctx.scale(k, k);
         sctx.translate(pad - rx, pad - ry);
-        drawStyledText(sctx, { ...ts, brush: "none", glow: "none" }, text, rect, warp, runs);
+        drawStyledText(sctx, { ...ts, brush: "none", glow: "none" }, text, rect, warp, runs, oval);
         sctx.setTransform(1, 0, 0, 1, 0, 0);
         if (tile) {
           const px = brushScale(ts.size) * k;
@@ -410,7 +444,7 @@ export function drawStyledText(
       }
     }
   }
-  if (runs && runs.length && !warp) { drawRichText(ctx, ts, runs, rect); return; }
+  if (runs && runs.length && !warp) { drawRichText(ctx, ts, runs, rect, oval); return; }
   const [rx, ry, rw, rh] = rect;
   ctx.font = fontString(ts);
   ctx.textBaseline = "middle";
@@ -419,10 +453,17 @@ export function drawStyledText(
   // letter-spacing (tracking) — supported in the browser canvas used for export
   try { (ctx as unknown as { letterSpacing: string }).letterSpacing = `${ts.tracking ?? 0}px`; } catch { /* older engines */ }
   const t = ts.caps ? String(preText).toUpperCase() : String(preText);
-  const { lines, hard } = wrapLines(ctx, t, rw);
   const lineH = ts.size * (ts.lineHeight ?? 1.05);
+  /* a balloon wraps to its oval: every line gets its own span (left edge
+     and width); a box gives every line the full rect */
+  const lay = oval ? wrapOval((s) => ctx.measureText(s).width, t, oval, lineH) : null;
+  const boxed = lay ? null : wrapLines(ctx, t, rw);
+  const lines = lay ? lay.lines.map((l) => l.segs.map((s) => s.t).join("")) : boxed!.lines;
+  const hard = lay ? lay.hard : boxed!.hard;
+  const spanL = (i: number) => (lay ? lay.oval.cx - lay.lines[i].max / 2 : rx);
+  const spanW = (i: number) => (lay ? lay.lines[i].max : rw);
   const blockH = lines.length * lineH;
-  const y0 = ry + rh / 2 - blockH / 2 + lineH / 2;
+  const y0 = lay ? lay.y0 + lineH / 2 : ry + rh / 2 - blockH / 2 + lineH / 2;
 
   let fill: string | CanvasGradient = ts.fillA;
   if (ts.fillB) {
@@ -435,22 +476,22 @@ export function drawStyledText(
     fill = g;
   }
 
-  const xFor = (align: TextStyle["align"]) => {
-    if (align === "left" || align === "justify") { ctx.textAlign = "left"; return rx; }
-    if (align === "right") { ctx.textAlign = "right"; return rx + rw; }
-    ctx.textAlign = "center"; return rx + rw / 2;
+  const xFor = (align: TextStyle["align"], i: number) => {
+    if (align === "left" || align === "justify") { ctx.textAlign = "left"; return spanL(i); }
+    if (align === "right") { ctx.textAlign = "right"; return spanL(i) + spanW(i); }
+    ctx.textAlign = "center"; return spanL(i) + spanW(i) / 2;
   };
 
   /* justified lines: draw word-by-word with distributed gaps */
-  const drawLine = (line: string, x: number, yy: number, op: "fill" | "stroke", justify: boolean) => {
+  const drawLine = (line: string, x: number, yy: number, op: "fill" | "stroke", justify: boolean, i: number) => {
     const paint = (txt: string, px: number) =>
       op === "fill" ? ctx.fillText(txt, px, yy) : ctx.strokeText(txt, px, yy);
     if (!justify) { paint(line, x); return; }
     const words = line.split(" ").filter(Boolean);
     if (words.length < 2) { paint(line, x); return; }
     const wordsW = words.reduce((sum, w) => sum + ctx.measureText(w).width, 0);
-    const gap = (rw - wordsW) / (words.length - 1);
-    let px = rx;
+    const gap = (spanW(i) - wordsW) / (words.length - 1);
+    let px = spanL(i);
     ctx.textAlign = "left";
     for (const w2 of words) { paint(w2, px); px += ctx.measureText(w2).width + gap; }
   };
@@ -466,7 +507,7 @@ export function drawStyledText(
     /* never justify the last line of the block or a line ending at a forced
        break (\n) — matches CSS text-align: justify */
     const justifyThis = ts.align === "justify" && li < lines.length - 1 && !hard[li];
-    const x = xFor(ts.align);
+    const x = xFor(ts.align, li);
     if (ts.shadow) {
       ctx.save();
       ctx.shadowColor = ts.shadowC || "#00000088";
@@ -477,24 +518,25 @@ export function drawStyledText(
       if (ts.outlineW > 0) {
         ctx.lineWidth = ts.outlineW;
         ctx.strokeStyle = ts.outlineC;
-        drawLine(line, x, by(y), "stroke", justifyThis);
+        drawLine(line, x, by(y), "stroke", justifyThis, li);
       } else {
         ctx.fillStyle = fill;
-        drawLine(line, x, by(y), "fill", justifyThis);
+        drawLine(line, x, by(y), "fill", justifyThis, li);
       }
       ctx.restore();
     }
     if (ts.outlineW > 0) {
       ctx.lineWidth = ts.outlineW;
       ctx.strokeStyle = ts.outlineC;
-      drawLine(line, x, by(y), "stroke", justifyThis);
+      drawLine(line, x, by(y), "stroke", justifyThis, li);
     }
     ctx.fillStyle = fill;
-    drawLine(line, x, by(y), "fill", justifyThis);
+    drawLine(line, x, by(y), "fill", justifyThis, li);
     if (ts.underline && line.trim()) {
-      const lw = justifyThis ? rw : ctx.measureText(line).width;
-      const ux = ts.align === "right" ? rx + rw - lw
-        : ts.align === "center" ? rx + (rw - lw) / 2 : rx;
+      const sl = spanL(li), sw = spanW(li);
+      const lw = justifyThis ? sw : ctx.measureText(line).width;
+      const ux = ts.align === "right" ? sl + sw - lw
+        : ts.align === "center" ? sl + (sw - lw) / 2 : sl;
       ctx.save();
       ctx.strokeStyle = ts.fillA;
       ctx.lineWidth = Math.max(1, ts.size * 0.06);
@@ -889,7 +931,7 @@ function drawEl(
        each join link is its own pass after BOTH partners (drawJoinBand),
        so a chain's links never repaint each other's junctions */
     ctx.setLineDash([]);
-    drawStyledText(ctx, el.ts, el.text, g.textRect, 0, el.runs);
+    drawStyledText(ctx, el.ts, el.text, g.textRect, 0, el.runs, textOval(el));
   } else if (el.type === "text") {
     drawStyledText(ctx, el.ts, el.text, [0, 0, el.w, el.h], el.warp ?? 0, el.runs);
   }
