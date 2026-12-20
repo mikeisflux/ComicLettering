@@ -79,7 +79,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       { h: "Tails" },
       { p: "Drag the orange tail handle to aim the tail at the speaker; drag the red mid-handle to bend it. Captions and rounded boxes have no tail. Sketched custom balloons can carry a drawn tail, a speech taper or a thought-bubble trail." },
       { h: "Joining balloons" },
-      { p: "Drop one balloon's tail inside another and they JOIN: connected by an open band, the way hand-inked dialogue chains are drawn. The band is open into both bubbles — no outline crosses the junctions — and its two edges stay parallel. Joined balloons share fill and gradient chain-wide, melt into one shape when they overlap, and separate cleanly. Chains join in any order, in either direction; right-click → Detach Balloon undoes a join." },
+      { p: "Drop one balloon's tail inside another and they JOIN: connected by an open band, the way hand-inked dialogue chains are drawn. The band is open into both bubbles — no outline crosses the junctions — and its two edges stay parallel. Joined balloons share fill and gradient chain-wide, melt into one shape when they overlap, and separate cleanly. Chains join in any order, in either direction; right-click → Detach Balloon undoes a join. Right-click → Hide Tail removes a balloon's tail (a tailless bubble for a floating thought or a caption-like aside); Show Tail brings it back at the default reach." },
       { h: "Custom shapes" },
       { p: "The Sketch tool on the toolbar lets you draw a balloon outline by hand in one stroke — it is smoothed, closed and turned into a real balloon, keeping a tail if you drew one." },
       { h: "Styles and presets" },

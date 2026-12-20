@@ -12,7 +12,7 @@ import {
   addAttachedBubble, addFromTray, alignSel, copySel, cutSel, deleteSel,
   doFindReplace, duplicateSel, importScript, insertCustomStamp, insertSfxStamp,
   fitToArtwork, fitToPage, pasteClip, removeCustomStamp, reorder, resizeToActual,
-  resolveTailAsk, runExport, saveStyleFromSelection, setLocked } from "./ops";
+  resolveTailAsk, runExport, saveStyleFromSelection, setLocked, toggleTail } from "./ops";
 import { readScriptFile } from "./scriptImport";
 import { updateScript } from "./scriptUpdate";
 import { detectPanelsFromArt } from "./panelOps";
@@ -315,6 +315,10 @@ export function renderContextMenu(ed: EditorCtx) {
               <button disabled={el.locked} onClick={() => { setEditingId(el.id); close(); }}>Edit Text</button>
               {el.type === "balloon" && el.attachTo && (
                 <button disabled={el.locked} onClick={() => { el.attachTo = null; commit(); close(); }}>Detach Balloon</button>
+              )}
+              {/* a joined bubble's tail IS the connector band — nothing to hide */}
+              {el.type === "balloon" && !el.attachTo && (
+                <button disabled={el.locked} onClick={() => { toggleTail(ed, el); close(); }}>{el.tail ? "Hide Tail" : "Show Tail"}</button>
               )}
             </>
           )}

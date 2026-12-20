@@ -77,6 +77,17 @@ export function addAttachedBubble(ed: EditorCtx) {
   setStatus("Linked bubble added — it matches the first bubble's style and stays joined. Drag the orange tip to detach.");
 }
 
+/* Right-click → Hide Tail / Show Tail. A hidden tail comes back at the
+   default reach, pointing down-left, ready to be aimed. */
+export function toggleTail(ed: EditorCtx, b: BalloonEl) {
+  const { setStatus, commit } = ed;
+  if (b.locked) { setStatus("That balloon is locked — unlock it to change its tail."); return; }
+  const hadTail = !!b.tail;
+  b.tail = hadTail ? null : defaultTail(b.w, b.h);
+  commit();
+  setStatus(hadTail ? "Tail hidden — right-click the balloon → Show Tail to bring it back." : "Tail shown — drag the orange tip to aim it.");
+}
+
 export function resolveTailAsk(ed: EditorCtx, choice: "speech" | "thought" | "none") {
   const { tailAsk, setTailAsk, docRef, pageIndexRef, commit, setStatus } = ed;
   const id = tailAsk;

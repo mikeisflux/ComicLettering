@@ -69,7 +69,7 @@ Drag the orange tail handle to aim the tail at the speaker; drag the red mid-han
 
 ### Joining balloons
 
-Drop one balloon's tail inside another and they JOIN: connected by an open band, the way hand-inked dialogue chains are drawn. The band is open into both bubbles — no outline crosses the junctions — and its two edges stay parallel. Joined balloons share fill and gradient chain-wide, melt into one shape when they overlap, and separate cleanly. Chains join in any order, in either direction; right-click → Detach Balloon undoes a join.
+Drop one balloon's tail inside another and they JOIN: connected by an open band, the way hand-inked dialogue chains are drawn. The band is open into both bubbles — no outline crosses the junctions — and its two edges stay parallel. Joined balloons share fill and gradient chain-wide, melt into one shape when they overlap, and separate cleanly. Chains join in any order, in either direction; right-click → Detach Balloon undoes a join. Right-click → Hide Tail removes a balloon's tail (a tailless bubble for a floating thought or a caption-like aside); Show Tail brings it back at the default reach.
 
 ### Custom shapes
 
