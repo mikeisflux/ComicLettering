@@ -117,7 +117,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: "tuck",
     title: "Tuck Back: lettering behind the art",
     blocks: [
-      { p: "Tuck Back slips a sound effect behind foreground artwork so it reads like it was painted there. Select the lettering, choose Arrange → Tuck Back… (or the toolbar button), then drag around the foreground shape. The lasso is a magnetic pen: it snaps to the art's own edges as you trace — hold Alt to draw freehand. The enclosed art becomes a cutout sitting above the lettering." },
+      { p: "Tuck Back slips a sound effect behind foreground artwork so it reads like it was painted there. Choose Arrange → Tuck Back… (or the toolbar button), then drag around the foreground shape. Nothing has to be selected first: the cutout lands in front of whatever it overlaps — live SFX lettering, an SFX picture or stamp, a balloon, a caption. If an SFX picture is selected, it is never mistaken for the art to cut. The lasso is a magnetic pen: it snaps to the art's own edges as you trace — hold Alt to draw freehand. The enclosed art becomes a cutout sitting above the lettering." },
       { ul: [
         "The dialog also offers a brightness cut and an on-device segmentation model (MobileSAM, Apache-2.0 — runs entirely in your browser, no cloud) for one-click cutouts.",
         "On the spread, a trace can sweep across the spine and cut the facing page's artwork too.",

@@ -35,6 +35,19 @@ export interface TuckDragDeps {
   /* Instaction: when set, a closed ring goes here (cleaned the same way)
      instead of opening the Tuck Back dialog */
   onRing?: (ring: number[][]) => void;
+  /* the selected SFX picture being tucked — never the artwork to cut */
+  skipId?: string | null;
+}
+
+/* Is this element ARTWORK a trace may cut from? Unrotated panels and images
+   with a picture — but not a cutout this tool already placed (it sits on
+   top, mostly transparent), not an SFX stamp (that is lettering), and not
+   the picture being tucked. */
+function isTuckArt(d: TuckDragDeps, el: Doc["pages"][number]["els"][number]): boolean {
+  if (el.type !== "panel" && el.type !== "image") return false;
+  if (!el.img || el.rot) return false;
+  if (el.type === "image" && (el.cut || el.stamp)) return false;
+  return el.id !== d.skipId;
 }
 
 /* the raw lasso stroke as a closed, evenly spaced, hand-shake-free ring */
@@ -130,8 +143,7 @@ function snapToEdge(f: EdgeField, x: number, y: number, radiusPage: number): [nu
 function artAtOn(d: TuckDragDeps, pageIdx: number, x: number, y: number) {
   const pg = d.docRef.current!.pages[pageIdx];
   return [...pg.els].reverse().find((el) =>
-    (el.type === "panel" || el.type === "image") && el.img && !el.rot &&
-    !(el.type === "image" && el.cut) &&
+    isTuckArt(d, el) &&
     x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h);
 }
 
@@ -268,8 +280,7 @@ export async function buildTuckAsk(d: TuckDragDeps, raw: number[][], clean = tru
     const bb = pathBounds(ringIn);
     const pg = d.docRef.current!.pages[pageIdx];
     const target = [...pg.els].reverse().find((el) =>
-      (el.type === "panel" || el.type === "image") && el.img && !el.rot &&
-      !(el.type === "image" && el.cut) &&
+      isTuckArt(d, el) &&
       bb.x < el.x + el.w && bb.x + bb.w > el.x &&
       bb.y < el.y + el.h && bb.y + bb.h > el.y);
     if (!target || !("img" in target) || !target.img) return null;

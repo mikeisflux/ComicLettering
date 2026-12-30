@@ -45,16 +45,22 @@ export interface TuckDeps {
 }
 
 export function makeTuckHandlers(d: TuckDeps) {
+  /* the selected element when it is a PICTURE — an SFX stamp or imported
+     lettering art being tucked. It must never be taken for the artwork to
+     cut (it sits on top of the real art, right under the trace). */
+  const selectedPicture = () => {
+    const s = d.docRef.current?.pages[d.pageIndexRef.current]?.els.find((x) => x.id === d.selId);
+    return s && s.type === "image" ? s.id : null;
+  };
+
   const startTuck = () => {
-    const s = d.docRef.current?.pages[d.pageIndexRef.current].els.find((x) => x.id === d.selId);
-    /* anything made of lettering can be tucked behind the art: SFX
-       lettering, word balloons AND caption/text boxes (a user request —
-       this was text-only). The cutout goes on top of the page, so the
-       pipeline downstream is the same for all of them. */
-    if (!s || (s.type !== "text" && s.type !== "balloon")) {
-      d.setStatus("Select the lettering, balloon or text box to tuck first, then Tuck Back.");
-      return;
-    }
+    /* Tuck Back arms whatever is selected — or nothing. The cutout is
+       placed on TOP of the page, so any lettering it overlaps ends up
+       behind it: live SFX text, a word balloon, a caption box, or an SFX
+       PICTURE (a stamp, imported lettering art). The tool used to arm only
+       for text and balloons; with an SFX picture selected the button wrote
+       a hint in the status bar and otherwise did nothing — "the tuck back
+       tool isn't working anymore". */
     (d.purposeRef as { current: "tuck" | "action" | "trim" }).current = "tuck";
     d.setTracePurpose("tuck");
     d.setTuckMode(true);
@@ -102,6 +108,7 @@ export function makeTuckHandlers(d: TuckDeps) {
     pagePoint: d.pagePoint, zoom: d.zoom, force: d.force,
     setStatus: d.setStatus, setTuckMode: d.setTuckMode, setTuckAsk: d.setTuckAsk,
     facing: facingOffset(d.pageDivRef.current, d.zoom),
+    skipId: selectedPicture(),
   });
 
   const startTuckDrag = (e: React.PointerEvent) => beginTuckLasso(dragDeps(), e);

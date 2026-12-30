@@ -345,7 +345,11 @@ function renderActionBtn(ed: EditorCtx) {
         onContextMenu={(e) => { e.preventDefault(); anchor(e.currentTarget); openFly(); }}
         onClick={() => {
           disarm();
-          if (actFlyJustOpened) { actFlyJustOpened = false; return; }
+          /* as on Tuck Back: only the click that ends the hold which just
+             opened the panel is swallowed — never a later plain click */
+          const swallow = actFlyJustOpened && openMenu === "actionfly";
+          actFlyJustOpened = false;
+          if (swallow) return;
           ed.startInstaction();
         }}>
         <span className="tIcon">✺</span>
@@ -507,13 +511,19 @@ function renderTuckBtn(ed: EditorCtx) {
   return (
     <span className="tuckWrap">
       <button className="toolBtn accent"
-        title={`Tuck Back — ${pen ? "pen path" : "magnetic lasso"}. Select your SFX lettering, balloon or text box, then outline the art that should come forward; it is cut out and placed in front so the lettering sits behind it. PRESS AND HOLD to switch between the magnetic lasso and the pen.`}
+        title={`Tuck Back — ${pen ? "pen path" : "magnetic lasso"}. Outline the art that should come forward; it is cut out and placed in front, so the lettering it overlaps — SFX text, an SFX picture or stamp, a balloon, a caption — sits behind it. PRESS AND HOLD to switch between the magnetic lasso and the pen.`}
         onPointerDown={(e) => arm(e.currentTarget)}
         onPointerUp={disarm} onPointerLeave={disarm}
         onContextMenu={(e) => { e.preventDefault(); anchor(e.currentTarget); openFly(); }}
         onClick={() => {
           disarm();
-          if (tuckFlyJustOpened) { tuckFlyJustOpened = false; return; }
+          /* swallow only the click that ENDS the press-and-hold which just
+             opened the flyout. The flag alone outlived a flyout closed by
+             Escape or by another menu opening, and then ate the next plain
+             click on the button — it looked dead until clicked twice. */
+          const swallow = tuckFlyJustOpened && openMenu === "tuckfly";
+          tuckFlyJustOpened = false;
+          if (swallow) return;
           ed.startTuck();
         }}>
         <span className="tIcon tuckIco">{pen ? nibSvg : magnetSvg}</span>
