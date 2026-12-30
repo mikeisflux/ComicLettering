@@ -39,6 +39,15 @@ export function textOval(el: Pick<BalloonEl, "kind" | "w" | "h" | "strokeW" | "t
   return { cx: el.w / 2, cy: el.h / 2, rx: Math.max(4, rx), ry: Math.max(4, ry) };
 }
 
+/* The oval's bounding box [x, y, w, h] — the box the lettering block is
+   laid out in. BOTH renderers use it as the text box of an oval balloon
+   (the editor's .txt div, the export's rect), so everything that is
+   measured from "the text box" agrees: the gradient's span, the brush
+   mask, the glow/brush scratch canvas. The inscribed textRect is narrower
+   than the oval's middle lines — a scratch or mask sized to it cut the
+   ends off them. */
+export const ovalBox = (o: Oval): [number, number, number, number] => [o.cx - o.rx, o.cy - o.ry, 2 * o.rx, 2 * o.ry];
+
 /* chord width of the oval at height y, clamped so a block taller than the
    oval still wraps to sensible (if overflowing) widths rather than one
    word per line */

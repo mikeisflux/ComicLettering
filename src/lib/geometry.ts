@@ -469,6 +469,9 @@ function jitterRing(
     else f = 1 + (rnd() - 0.5) * 0.05;
     pts.push(ellipsePt(cx, cy, rx * f, ry * f, a));
   }
+  /* no tail: the ring ends where it began — the two ends sit at the same
+     angle but drew different jitter, which left a visible step */
+  if (!tail) pts[pts.length - 1] = pts[0];
   const tip = tail ? [cx + tail.dx, cy + tail.dy] : null;
   /* bent legs: both edges of the tail curve through the bend point */
   const E = ellipsePt(cx, cy, rx, ry, t);
@@ -490,8 +493,10 @@ function jitterRing(
     const mid = lerpPt(pts[i], pts[i + 1], 0.5);
     d += ` Q ${fmt(pts[i][0])} ${fmt(pts[i][1])} ${fmt(mid[0])} ${fmt(mid[1])}`;
   }
-  const last = pts[pts.length - 1];
-  d += ` L ${fmt(last[0])} ${fmt(last[1])}`;
+  /* the last stretch curves through the final control like the rest (a
+     straight chord here skipped it and left a flat notch) */
+  const last = pts[pts.length - 1], ctl = pts[pts.length - 2];
+  d += ` Q ${fmt(ctl[0])} ${fmt(ctl[1])} ${fmt(last[0])} ${fmt(last[1])}`;
   d += legs(last, pts[0]);
   return d + " Z";
 }

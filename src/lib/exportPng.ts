@@ -8,7 +8,7 @@ import { balloonGeom, arcTextLayout } from "./geometry";
 import { paintFill } from "./fills";
 import { BrushKey, brushScale, brushTile } from "./brushes";
 import { glowByKey, glowChain, glowPasses, glowReach, pathBounds, shapeGlowSize } from "./glows";
-import { Oval, textOval, wrapOval, wrapOvalRuns } from "./ovalText";
+import { Oval, ovalBox, textOval, wrapOval, wrapOvalRuns } from "./ovalText";
 import { boltReach, boltSeed, drawBolts } from "./lightning";
 import { Warp, drawWarped, isWarped, warpBounds, warpCells, warpStretch } from "./warp";
 import { canvasFilterSupported, pixelFilter } from "./canvasCompat";
@@ -865,6 +865,11 @@ function drawEl(
           const hc = halo.getContext("2d");
           if (hc) {
             hc.setTransform(local());
+            /* glowChain leaves the last pass's shadow set on this context;
+               a destination-out fill would composite that shadow too and
+               erase the halo's hottest band beside the outline (a dim moat
+               the editor's hard mask does not have) */
+            hc.shadowColor = "transparent"; hc.shadowBlur = 0;
             hc.globalCompositeOperation = "destination-out";
             hc.fillStyle = "#000"; hc.fill(union);
             ctx.save();
@@ -931,7 +936,8 @@ function drawEl(
        each join link is its own pass after BOTH partners (drawJoinBand),
        so a chain's links never repaint each other's junctions */
     ctx.setLineDash([]);
-    drawStyledText(ctx, el.ts, el.text, g.textRect, 0, el.runs, textOval(el));
+    { const oval = textOval(el);
+      drawStyledText(ctx, el.ts, el.text, oval ? ovalBox(oval) : g.textRect, 0, el.runs, oval); }
   } else if (el.type === "text") {
     drawStyledText(ctx, el.ts, el.text, [0, 0, el.w, el.h], el.warp ?? 0, el.runs);
   }

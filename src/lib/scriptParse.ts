@@ -64,6 +64,7 @@ const WORD_NUM: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
   eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40,
+  fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
 const num = (s: string | undefined): number | null => {
   if (!s) return null;
@@ -76,9 +77,23 @@ const num = (s: string | undefined): number | null => {
   return v || null;
 };
 
-const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|thirty|forty";
+const NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?";
 /* "PAGE 3", "Page 1, Panel 2" (page and panel on one line), "PAGE ONE" */
 const pageRx = new RegExp(`^PA?GE?S?\\.?\\s*#?\\s*(\\d+|${NUMBER_WORDS})\\b(?:[\\s,.:;\\-–—/]*(?:PANELS?|PNL|FRAME)\\.?\\s*#?\\s*(\\d+[A-Za-z]?|${NUMBER_WORDS})\\b)?`, "i");
+/* A page header, or null. The pattern alone also matched PROSE that opens
+   with the word: "Page 3 of the newspaper is visible on the desk." filed
+   everything after it under page 3 (and, as the first "header", threw the
+   dialogue above it away as front matter); "Page one is missing." moved a
+   balloon to page 1. A header is followed by nothing, punctuation, caps,
+   a number, or one of a few qualifiers — never by a lowercase sentence. */
+function pageHdr(hdr: string): RegExpMatchArray | null {
+  const m = hdr.match(pageRx);
+  if (!m) return null;
+  const rest = hdr.slice(m[0].length);
+  if (/^\s+of\s+\d+\s*$/i.test(rest)) return m;                    // "Page 3 of 22"
+  if (/^\s+(?!(?:cont|continued|splash|spread|double|full|inset|and|to|thru|through)\b)[a-z]/.test(rest)) return null;
+  return m;
+}
 /* a panel header carries a number, or stands alone / ends in a colon —
    "Frame it and hang it." mid-dialogue is not a panel break */
 const panelRx = new RegExp(`^(?:(?:INSET|INSERT|SUB|MAIN|SMALL|LARGE|BIG|WIDE|TALL|SPLASH)[ -]+)?(?:PANELS?|PNL|FRAME)\\.?\\s*#?\\s*(?:(\\d+[A-Za-z]?|[A-Z]|${NUMBER_WORDS})\\b|(?=[:\\-—(]|$))`, "i");
@@ -100,9 +115,13 @@ const isShotLine = (line: string) => {
 /* a stage direction on its own line — "(no balloons)", "(beat)" */
 const asideRx = /^\(.*\)$/;
 /* CHARACTER (cue): dialogue — speaker may carry a leading balloon number */
-const lineRx = /^\s*(?:\d{1,3}[.)]?\s+)?((?:[A-Z0-9 .,'’&\-/]{1,28}?|[A-Z][a-z'’]+(?: [A-Z][a-z'’]+){0,2}))\s*(?:\((\d{1,3})\))?\s*(?:\(([^)]*)\))?\s*(?:\((\d{1,3})\))?\s*:\s*(.*)$/;
+/* a NAME word: starts with a capital, then letters, digits, apostrophes,
+   periods or hyphens — Spider-Man, McCoy, O'Brien, Dr., DeShawn, Renée */
+const NAME_WORD = "[\\p{Lu}][\\p{L}\\p{N}'’.\\-]*";
+const lineRx = new RegExp(
+  `^\\s*(?:\\d{1,3}[.)]?\\s+)?((?:[\\p{Lu}\\p{N} .,'’&\\-/#]{1,28}?|${NAME_WORD}(?: ${NAME_WORD}){0,3}(?: #?\\d{1,3})?))\\s*(?:\\((\\d{1,3})\\))?\\s*(?:\\(([^)]*)\\))?\\s*(?:\\((\\d{1,3})\\))?\\s*:\\s*(.*)$`, "u");
 /* screenplay style: the speaker alone on a line, dialogue below */
-const speakerLineRx = /^\s*(?:\d{1,3}[.)]?\s+)?([A-Z][A-Z0-9 .'’&\-/]{0,27}?)\s*(?:\((\d{1,3})\))?\s*(?:\(([^)]*)\))?\s*:?\s*$/;
+const speakerLineRx = /^\s*(?:\d{1,3}[.)]?\s+)?([\p{Lu}][\p{Lu}\p{N} .'’&\-/#]{0,27}?)\s*(?:\((\d{1,3})\))?\s*(?:\(([^)]*)\))?\s*:?\s*$/u;
 const SFX_SPEAKER = /^(SFX|S\.?F\.?X\.?|SOUND(?: ?FX| EFFECTS?)?|FX|EFX|SND|ONOMATOPOEIA)$/;
 /* "LABEL: prose" lines that describe the ART, never a balloon — a full
    artist script is mostly these */
@@ -121,6 +140,11 @@ const LETTERING_CUE = /^[^:“”"]{0,40}\b(text|lettering|title|logo|type)\s*:\
 const DIALOGUE_HEADER = /^(DIALOGUE|DIALOG|BALLOONS|LETTERING|COPY|TEXT)\s*:\s*(.*)$/i;
 /* the writer saying there is nothing here */
 const NOTHING = /^(none|nothing|n\/a|nil|silent|silence|no (dialogue|dialog|sfx|copy|balloons?|text|lettering)|-+|—)\b[.!]*\s*(silent\.?)?$/i;
+
+/* "THE PARKING AREA:", "THE LIGHT:" — a labelled paragraph of description.
+   Only labels that END in a scene noun: "THE JOKER:" with a long speech is
+   a character talking, and was being thrown away with them. */
+const SCENE_LABEL = /^THE\s+(?:[\p{Lu}'’-]+\s+)*(LIGHT|LIGHTS|LIGHTING|FOREGROUND|BACKGROUND|MIDGROUND|BUILDING|ROOM|SCENE|SETTING|SKY|STREET|ROAD|AREA|LOT|CAMERA|SHOT|PANEL|PAGE|VIEW|FRAME|EXTERIOR|INTERIOR|WINDOW|WALL|FLOOR|CEILING|DOOR|HALLWAY|CORRIDOR|TABLE|DESK|HOUSE|CITY|TOWN|FOREST|WEATHER|MOOD|ATMOSPHERE|COMPOSITION|ACTION|MOMENT|REST|DETAILS?)$/u;
 
 /* drop the quotation marks a writer wraps dialogue in — only an outer
    pair, so "Yes." "No." (two quoted sentences) keeps its inner marks.
@@ -224,7 +248,26 @@ export function parseScript(src: string): ScriptItem[] {
   let page = 1, panel = 1, seenPage = false;
   /* front matter — title, issue, credits — above the first page header is
      never copy ("DEAD SEXY" over "Issue #3" read as a speaker and a line) */
-  const firstPage = lines.findIndex((l) => pageRx.test(hdrText(l)));
+  let firstPage = lines.findIndex((l) => !!pageHdr(hdrText(l)));
+  /* …unless a PANEL header comes before it: then page 1 simply has no
+     header of its own, and what is above the first PAGE line is the
+     book's first page, not a title block */
+  if (firstPage > 0) {
+    /* …or a line from a character who speaks again later. The scan then
+       starts AT that first real line, so a title block above it is still
+       skipped ("Issue #3: The Network" has no later lines; JANE does). */
+    const later = new Set<string>();
+    for (let j = firstPage; j < lines.length; j++) {
+      const m = lines[j].match(lineRx);
+      if (m && (m[5] || "").trim()) later.add(cleanSpeaker(m[1]));
+    }
+    const start = lines.slice(0, firstPage).findIndex((l) => {
+      if (panelRx.test(hdrText(l)) || barePanelRx.test(l)) return true;
+      const m = l.match(lineRx);
+      return !!m && !!(m[5] || "").trim() && later.has(cleanSpeaker(m[1]));
+    });
+    if (start >= 0) firstPage = start;
+  }
   /* a script that wraps its dialogue in quotes ("Josh: "You're cold.")
      tells us what is NOT a line: a label with unquoted prose after it
      ("THE PARKING AREA: cracked asphalt…") is description, and a bare
@@ -258,7 +301,7 @@ export function parseScript(src: string): ScriptItem[] {
   let continuing = false;
 
   const nextNonBlank = (i: number) => { for (let j = i + 1; j < lines.length; j++) if (lines[j]) return lines[j]; return ""; };
-  const isHeader = (line: string) => pageRx.test(hdrText(line)) || panelRx.test(hdrText(line)) || barePanelRx.test(hdrText(line)) || isShotLine(line);
+  const isHeader = (line: string) => !!pageHdr(hdrText(line)) || panelRx.test(hdrText(line)) || barePanelRx.test(line) || barePanelRx.test(hdrText(line)) || isShotLine(line);
 
   /* every character that has spoken with a "NAME:" so far — a later line
      that starts with that name but forgot its colon is still their line */
@@ -291,7 +334,7 @@ export function parseScript(src: string): ScriptItem[] {
 
     /* headers come first — "PANEL 2: Jane walks in." has a colon too */
     const hdr = hdrText(line);
-    const pm = hdr.match(pageRx);
+    const pm = pageHdr(hdr);
     if (pm) {
       const n = num(pm[1]); if (n != null) { page = n; panel = 1; seenPage = true; }
       /* "Page 1, Panel 3" carries the panel too */
@@ -303,7 +346,8 @@ export function parseScript(src: string): ScriptItem[] {
       const n = num(nm[1]); panel = n != null ? n : panel + 1;
       pending = null; continuing = false; inDialogue = false; inCaptions = false; continue;
     }
-    const bp = hdr.match(barePanelRx);
+    /* "2)" — tested on the raw line too: hdrText strips the bracket */
+    const bp = line.match(barePanelRx) || hdr.match(barePanelRx);
     if (bp) { panel = parseInt(bp[1], 10); pending = null; continuing = false; inDialogue = false; continue; }
     if (isShotLine(line)) { pending = null; continuing = false; inDialogue = false; afterScene = true; continue; }
     /* the slugline under a SCENE header — "REBECCA'S APARTMENT" — is a
@@ -388,7 +432,7 @@ export function parseScript(src: string): ScriptItem[] {
       const isCopy = SFX_SPEAKER.test(speaker) || CAPTION_SPEAKER.test(speaker) || /^["“„«*_]/.test(words);
       /* "THE PARKING AREA: Cracked asphalt and chain-link…" — a labelled
          paragraph of description, not a character */
-      if (!isCopy && /^THE\s/.test(speaker) && words.length > 100) { continuing = false; continue; }
+      if (!isCopy && SCENE_LABEL.test(speaker) && words.length > 100) { continuing = false; continue; }
       /* quoted script: an unquoted paragraph after a name nobody has used
          yet, or a long one, is description ("THE LIGHT: A single sodium
          lamp…"); a known speaker's short unquoted line still counts */
@@ -399,14 +443,19 @@ export function parseScript(src: string): ScriptItem[] {
 
     /* "Frank (Out of panel) AHHHH!" — a character who has spoken before,
        with the colon forgotten */
-    const nc = line.match(/^([A-Za-z][A-Za-z’'` .\-]{0,30}?)\s*(?:\(([^)]*)\))?\s+(\S.*)$/);
+    const nc = line.match(/^([\p{L}][\p{L}\p{N}’'` .\-#]{0,30}?)\s*(?:\(([^)]*)\))?\s+(\S.*)$/u);
     if (nc && known.has(splitSpeaker(cleanSpeaker(nc[1])).speaker) && (nc[2] || /^[A-Z“"…]/.test(nc[3]))) {
       push(cleanSpeaker(nc[1]), nc[2] || "", nc[3]);
       continue;
     }
 
     /* bare SFX line — KRAKOOM! */
-    if (looksLikeSfx(line)) { push("SFX", "", line); continue; }
+    /* SPIDER-MAN / TWO-FACE alone on a line with their words right under
+       it: a hyphenated NAME, not an effect (KRAKKA-THOOM has no speech
+       below it, and real effects shout or stutter) */
+    const hyphenName = /^[\p{Lu}]{2,}(?:-[\p{Lu}]{2,})+$/u.test(line) && !/([A-Z])\1{2,}/.test(line)
+      && /\p{Ll}/u.test(lines[i + 1] || "") && !isHeader(lines[i + 1]) && !lineRx.test(lines[i + 1]);
+    if (looksLikeSfx(line) && !hyphenName) { push("SFX", "", line); continue; }
 
     /* screenplay-style speaker on its own line, dialogue underneath */
     const sm = line.match(speakerLineRx);

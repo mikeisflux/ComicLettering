@@ -4,8 +4,11 @@
    The lines come from lib/ovalText — the very routine the exporter wraps
    with — measured on a canvas in the balloon's font, so the breaks on
    screen are the breaks in print. Each line is laid down as its own
-   positioned box across the oval's chord at that height; the browser only
-   centers (or justifies) within it. While the words are being TYPED the
+   block across the oval's chord at that height; the browser only centers
+   (or justifies) within it. The lines are IN-FLOW blocks of the .txt div
+   (whose box is the oval's box): absolutely positioned children dropped
+   out of the gradient fill (background-clip: text), the underline and the
+   brush mask, which all belong to the .txt box. While the words are being TYPED the
    plain contentEditable rectangle is used (the caret has to live in real
    flowing text), and they settle into the oval the moment editing ends. */
 import { ReactNode, useEffect, useState } from "react";
@@ -69,7 +72,7 @@ export function ovalLayoutFor(el: BalloonEl): OvalLayout | null {
   return lay;
 }
 
-export function OvalText({ el, rect }: { el: BalloonEl; rect: [number, number, number, number] }) {
+export function OvalText({ el }: { el: BalloonEl }) {
   /* a web font landing after the first paint re-wraps the words */
   const [, bump] = useState(0);
   useEffect(() => {
@@ -81,7 +84,6 @@ export function OvalText({ el, rect }: { el: BalloonEl; rect: [number, number, n
   }, []);
   const lay = ovalLayoutFor(el);
   if (!lay) return null;
-  const [tx, ty] = rect;
   const ts = el.ts;
   return (
     <>
@@ -89,9 +91,9 @@ export function OvalText({ el, rect }: { el: BalloonEl; rect: [number, number, n
         const justify = ts.align === "justify" && i < lay.lines.length - 1 && !lay.hard[i];
         return (
           <div key={i} style={{
-            position: "absolute",
-            left: lay.oval.cx - l.max / 2 - tx,
-            top: lay.y0 + i * lay.lineH - ty,
+            /* centered on the oval: the .txt box is the oval's box, and its
+               align-content centers the stack of lines vertically */
+            marginLeft: lay.oval.rx - l.max / 2,
             width: l.max, height: lay.lineH, lineHeight: `${lay.lineH}px`,
             whiteSpace: "pre",
             textAlign: justify ? "justify" : ts.align === "justify" ? "left" : ts.align,
