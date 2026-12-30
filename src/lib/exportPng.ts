@@ -25,7 +25,9 @@ export function forgetImage(src: string) { imgCache.delete(src); }
 /* the context's current uniform scale (page units → device pixels) */
 function ctxScale(ctx: CanvasRenderingContext2D): number {
   /* the larger axis: a vertically stretched block must not come out soft */
-  try { const m = ctx.getTransform(); return Math.max(1, Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)); } catch { return 1; }
+  /* NOT clamped at 1: a page thumbnail renders at ~0.15, and shadows and
+     glows sized for full scale came out 7× too large there */
+  try { const m = ctx.getTransform(); return Math.max(0.01, Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)); } catch { return 1; }
 }
 
 export function loadImage(src: string): Promise<HTMLImageElement> {

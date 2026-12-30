@@ -167,7 +167,7 @@ export interface EditorCtx {
   pagePoint: (e: { clientX: number; clientY: number }) => { x: number; y: number };
   fitZoom: (forceFit: boolean) => void;
   /* enter Tuck Back trace mode (requires lettering, balloon or text box selected) */
-  startTuck: () => void;
+  startTuck: (tool?: "lasso" | "pen") => void;
   /* Instaction: arm the same trace tool to draw action lines around an object */
   startInstaction: () => void;
   /* Trim Up: lasso strokes of the selected Instaction burst to remove them */

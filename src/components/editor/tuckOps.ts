@@ -53,7 +53,16 @@ export function makeTuckHandlers(d: TuckDeps) {
     return s && s.type === "image" ? s.id : null;
   };
 
-  const startTuck = () => {
+  /* one trace tool at a time: the Layouts tab's Draw Your Own pen, the
+     shape marquees and balloon sketching all share the page — left armed,
+     a Tuck Back pen outline closed as a custom PANEL instead */
+  const disarmOthers = () => {
+    const ed = d.getEd();
+    ed.setPenMode(false); ed.setShapeMode(null); ed.setDrawMode(false);
+  };
+
+  const startTuck = (tool?: "lasso" | "pen") => {
+    disarmOthers();
     /* Tuck Back arms whatever is selected — or nothing. The cutout is
        placed on TOP of the page, so any lettering it overlaps ends up
        behind it: live SFX text, a word balloon, a caption box, or an SFX
@@ -64,7 +73,10 @@ export function makeTuckHandlers(d: TuckDeps) {
     (d.purposeRef as { current: "tuck" | "action" | "trim" }).current = "tuck";
     d.setTracePurpose("tuck");
     d.setTuckMode(true);
-    d.setStatus(d.getTool() === "pen"
+    /* `tool` when the flyout just picked one: the state behind getTool()
+       has not caught up yet, and the lasso's instructions were shown for
+       the pen */
+    d.setStatus((tool ?? d.getTool()) === "pen"
       ? "Tuck Back pen: click around the art this should hide behind — click-and-drag curves a point, close on your first point (Enter closes, Ctrl+Z removes a point, Esc cancels)."
       : "Draw around the art this should hide behind — the lasso snaps to the art's edges, hold Alt for freehand. Esc cancels.");
   };
@@ -72,6 +84,7 @@ export function makeTuckHandlers(d: TuckDeps) {
   /* Instaction: the same lasso/pen, armed for action lines instead of a
      cutout. Needs no selection — the object is whatever gets traced. */
   const startInstaction = () => {
+    disarmOthers();
     (d.purposeRef as { current: "tuck" | "action" | "trim" }).current = "action";
     d.setTracePurpose("action");
     d.setTuckMode(true);
@@ -83,6 +96,7 @@ export function makeTuckHandlers(d: TuckDeps) {
   const startTrimUp = () => {
     const s = d.docRef.current?.pages[d.pageIndexRef.current].els.find((x) => x.id === d.selId);
     if (!s || s.type !== "action") { d.setStatus("Select the action lines to trim first, then Trim Up."); return; }
+    disarmOthers();
     (d.purposeRef as { current: "tuck" | "action" | "trim" }).current = "trim";
     d.setTracePurpose("trim");
     d.setTuckMode(true);

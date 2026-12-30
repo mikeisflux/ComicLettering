@@ -852,9 +852,12 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     if (!p) return;
     setCtxMenu(null);
     if (editingIdRef.current) keyFnsRef.current.finishEditing?.();
-    setSelIds(p.els.map((e) => e.id));
-    setStatus(p.els.length
-      ? `${p.els.length} item${p.els.length > 1 ? "s" : ""} selected — right-click to lock, or drag to move them together.`
+    /* hidden layers and page adjustments are not on the canvas: selecting
+       them let a group drag move them and Delete remove them unseen */
+    const vis = p.els.filter((e) => !e.hidden && e.type !== "adjust");
+    setSelIds(vis.map((e) => e.id));
+    setStatus(vis.length
+      ? `${vis.length} item${vis.length > 1 ? "s" : ""} selected — right-click to lock, or drag to move them together.`
       : "Nothing on this page yet.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setStatus]);

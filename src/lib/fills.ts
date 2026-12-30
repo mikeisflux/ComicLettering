@@ -361,7 +361,10 @@ export function paintFill(
   if (clip) ctx.clip(clip);
   /* the clip path can extend well beyond the 0..w/h box (balloon tails,
      connector bands) — paint an expanded rect so those regions fill too */
-  const X = -w, Y = -h, W = w * 3, H = h * 3;
+  /* far enough for any tail: a tip dragged more than one balloon-height
+     away exported as an unfilled outline past the old 3×3 box */
+  const R = Math.max(w, h) * 8 + 4000;
+  const X = -R, Y = -R, W = w + R * 2, H = h + R * 2;
   if (f.kind === "gradient") {
     const gw = grect ? grect.w : w, gh = grect ? grect.h : h;
     const rad = ((f.angle - 90) * Math.PI) / 180;

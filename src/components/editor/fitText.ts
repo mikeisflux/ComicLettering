@@ -316,6 +316,10 @@ export function balanceRag(ed: EditorCtx) {
     else { out.push(cur); cur = words[i]; curW = wordW[i]; }
   }
   if (cur) out.push(cur);
-  ed.mutateText((x) => { x.text = out.join("\n"); x.runs = undefined; });
+  /* only the element the lines were measured for: mutateText reaches the
+     whole selection, and with several balloons selected every one of them
+     got this balloon's words (Ctrl+A → Balance replaced the page's text) */
+  el.text = out.join("\n"); el.runs = undefined;
+  ed.commit();
   setStatus(`Balanced into ${out.length} even line${out.length > 1 ? "s" : ""}.`);
 }

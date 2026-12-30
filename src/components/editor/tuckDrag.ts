@@ -45,7 +45,7 @@ export interface TuckDragDeps {
    the picture being tucked. */
 function isTuckArt(d: TuckDragDeps, el: Doc["pages"][number]["els"][number]): boolean {
   if (el.type !== "panel" && el.type !== "image") return false;
-  if (!el.img || el.rot) return false;
+  if (!el.img || el.rot || el.hidden) return false;
   if (el.type === "image" && (el.cut || el.stamp)) return false;
   return el.id !== d.skipId;
 }
@@ -169,7 +169,9 @@ export function beginTuckLasso(d: TuckDragDeps, e: React.PointerEvent) {
     const url = d.assetsRef.current[target.img];
     if (url) {
       loadImage(url).then((img) => {
-        field = buildEdgeField(img, target.x, target.y, target.w, target.h);
+        /* the picture's pan/zoom inside its frame — without it the magnet
+           snapped to edges of the centered 1× crop, not the art on screen */
+        field = buildEdgeField(img, target.x, target.y, target.w, target.h, target.type === "balloon" ? undefined : target.pan);
         if (field && d.ptsRef.current) {
           d.setStatus("Magnetic trace: the line snaps to the art's edges — hold Alt to draw freehand.");
         }
@@ -194,7 +196,7 @@ export function beginTuckLasso(d: TuckDragDeps, e: React.PointerEvent) {
     loadImage(url).then((img) => {
       /* field origin expressed in CURRENT-page units so snapping stays in
          one coordinate space for the whole gesture */
-      fieldF = buildEdgeField(img, tF.x + f.offX, tF.y + f.offY, tF.w, tF.h);
+      fieldF = buildEdgeField(img, tF.x + f.offX, tF.y + f.offY, tF.w, tF.h, tF.type === "balloon" ? undefined : tF.pan);
     }).catch(() => { /* freehand on the far side */ });
   };
   /* on the spread canvas the lasso can START on the other page — arm its
@@ -279,10 +281,20 @@ export async function buildTuckAsk(d: TuckDragDeps, raw: number[][], clean = tru
   const attempt = async (pageIdx: number, ringIn: number[][]) => {
     const bb = pathBounds(ringIn);
     const pg = d.docRef.current!.pages[pageIdx];
-    const target = [...pg.els].reverse().find((el) =>
-      isTuckArt(d, el) &&
-      bb.x < el.x + el.w && bb.x + bb.w > el.x &&
-      bb.y < el.y + el.h && bb.y + bb.h > el.y);
+    /* the artwork the trace COVERS most — not simply the topmost box it
+       touches: a figure traced in one panel whose loop strayed a hair
+       across the gutter was cut from the neighbouring panel instead
+       (ties go to the one on top) */
+    const cover = (el: Doc["pages"][number]["els"][number]) =>
+      Math.max(0, Math.min(bb.x + bb.w, el.x + el.w) - Math.max(bb.x, el.x)) *
+      Math.max(0, Math.min(bb.y + bb.h, el.y + el.h) - Math.max(bb.y, el.y));
+    let target: Doc["pages"][number]["els"][number] | undefined;
+    let best = 0;
+    for (const el of [...pg.els].reverse()) {
+      if (!isTuckArt(d, el)) continue;
+      const a = cover(el);
+      if (a > best) { best = a; target = el; }
+    }
     if (!target || !("img" in target) || !target.img) return null;
     const url = d.assetsRef.current[target.img];
     if (!url) return null;

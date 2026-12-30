@@ -507,7 +507,7 @@ function renderTuckBtn(ed: EditorCtx) {
     tuckHold = setTimeout(openFly, 450);
   };
   const disarm = () => { if (tuckHold) { clearTimeout(tuckHold); tuckHold = null; } };
-  const pick = (t: "lasso" | "pen") => { tuckFlyJustOpened = false; ed.setTuckTool(t); setOpenMenu(null); ed.startTuck(); };
+  const pick = (t: "lasso" | "pen") => { tuckFlyJustOpened = false; ed.setTuckTool(t); setOpenMenu(null); ed.startTuck(t); };
   return (
     <span className="tuckWrap">
       <button className="toolBtn accent"

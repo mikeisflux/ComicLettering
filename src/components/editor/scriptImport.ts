@@ -27,6 +27,12 @@ export async function readScriptFile(f: File): Promise<string> {
 function docxText(xml: string): string {
   const ent: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
   return xml
+    /* tracked changes: deleted runs are still in the file (w:del / w:delText)
+       and came through glued to their replacements — "shouldn'tmust not" */
+    .replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, "")
+    .replace(/<w:delText\b[^>]*>[\s\S]*?<\/w:delText>/g, "")
+    .replace(/<w:noBreakHyphen\/>/g, "-")
+    .replace(/<w:softHyphen\/>/g, "")
     .replace(/<w:tab\/>/g, "\t")
     .replace(/<w:br[^>]*\/>/g, "\n")
     .replace(/<\/w:p>/g, "\n")

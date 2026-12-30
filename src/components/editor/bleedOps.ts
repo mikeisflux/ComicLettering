@@ -42,8 +42,9 @@ export function selectPastBleed(ed: EditorCtx) {
   const elsewhere = d.pages.map((pg, i) => [i + 1, strays(pg).length] as const).filter(([i, n]) => n && i !== pageIndexRef.current + 1);
   const other = elsewhere.length ? ` Other pages with strays: ${elsewhere.map(([i, n]) => `${i} (${n})`).join(", ")}.` : "";
   if (!here.length) { setStatus("Nothing on this page is hiding past the bleed line." + other); return; }
+  /* setSelIds alone: setSelId is "select just this one", and following it
+     up with that collapsed the selection to a single stray */
   setSelIds(here.map((e) => e.id));
-  setSelId(here[here.length - 1].id);
   setStatus(`Selected ${here.length} item${here.length === 1 ? "" : "s"} sitting past the bleed line — Delete removes ${here.length === 1 ? "it" : "them"}, or drag ${here.length === 1 ? "it" : "them"} back onto the page.` + other);
 }
 
@@ -78,7 +79,6 @@ export function gatherPastBleed(ed: EditorCtx) {
     e.y = Math.round(pg.h / 2 - e.h / 2 + k * step);
   });
   setSelIds(items.map((e) => e.id));
-  setSelId(items[items.length - 1].id);
   commit();
   rebuildThumbs();
   setStatus(`Gathered ${items.length} item${items.length === 1 ? "" : "s"} from the bleed line to the middle of the page — drag ${items.length === 1 ? "it" : "them"} where ${items.length === 1 ? "it belongs" : "they belong"} (Ctrl+Z undoes).`);

@@ -17,7 +17,7 @@ import { ZipWriter, isZip, readZipDirectory, zipEntryBlob, zipEntryText } from "
 import { getArt } from "@/lib/assetStore";
 import type { EditorCtx } from "./ctx";
 import { nextAid, stashArt } from "./ops";
-import { downloadBlob, extFor } from "./projectOps";
+import { downloadBlob, extFor, mimeForName } from "./projectOps";
 
 /* page ART: a picture in its own right. Stamps and Tuck Back cutouts are
    images too but belong to the lettering, so they are NOT art here. */
@@ -133,7 +133,7 @@ async function readLmc(f: File): Promise<{ doc: Doc; assets: Assets; blobs: Map<
     for (const [id, ref] of Object.entries((payload.assets ?? {}) as Record<string, string>)) {
       if (!ref.startsWith("zip:")) { assets[id] = ref; continue; }
       const e = dir.get(ref.slice(4));
-      if (e) blobs.set(id, zipEntryBlob(f, e, e.name.endsWith(".png") ? "image/png" : e.name.endsWith(".jpg") ? "image/jpeg" : ""));
+      if (e) blobs.set(id, zipEntryBlob(f, e, mimeForName(e.name)));
     }
     return { doc, assets, blobs };
   }

@@ -361,7 +361,9 @@ export async function clipboardText(ed: EditorCtx, mode: "cut" | "copy" | "paste
 
 export function rotateSel(ed: EditorCtx, delta: number) {
   const { mutateSel } = ed;
+  if (ed.selEls.length && ed.selEls.every((x) => x.locked)) { ed.setStatus("That item is locked — unlock it to rotate it."); return; }
   mutateSel((x) => {
+    if (x.locked) return;
     let r = (x.rot || 0) + delta;
     r = ((r % 360) + 360) % 360;   // 0..360
     if (r > 180) r -= 360;          // keep in -180..180
@@ -430,6 +432,9 @@ export function pasteStyle(ed: EditorCtx) {
        style onto lettering/SFX must not cross its I's */
     if (x.type === "text") { delete x.ts.crossbarI; delete x.ts.crossbarAll; }
     if (x.type === "balloon") {
+      /* envelope warp and vertical stretch belong to SFX lettering: the
+         export honored them on a balloon while the editor ignored them */
+      delete x.ts.env; delete x.ts.stretch;
       if (fill) x.fill = JSON.parse(JSON.stringify(fill));
       if (stroke !== undefined) x.stroke = stroke;
       if (strokeW !== undefined) x.strokeW = strokeW;
@@ -858,9 +863,11 @@ export function reorder(ed: EditorCtx, delta: number) {
   const { docRef, pageIndexRef, selIds, commit } = ed;
   const d = docRef.current!;
   const p = d.pages[pageIndexRef.current];
-  const sel = new Set(selIds);
+  /* locked items keep their place in the stack (the context menu already
+     disabled these for them; the toolbar and shortcuts did not) */
+  const sel = new Set(selIds.filter((id) => !p.els.find((x) => x.id === id)?.locked));
   const block = p.els.filter((x) => sel.has(x.id));
-  if (!block.length) return;
+  if (!block.length) { if (selIds.length) ed.setStatus("That item is locked — unlock it to change its order."); return; }
   const rest = p.els.filter((x) => !sel.has(x.id));
   const first = p.els.findIndex((x) => sel.has(x.id));
   const before = p.els.slice(0, first).filter((x) => !sel.has(x.id)).length;   // unselected items under the block

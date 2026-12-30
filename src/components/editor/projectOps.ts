@@ -287,6 +287,15 @@ async function storeInlineAssets(assets: Assets) {
   }
 }
 
+/* the inverse of extFor, for entries read back out of an .lmc: only png
+   and jpg used to be typed, so an SVG / WebP / GIF / AVIF came back as an
+   untyped blob — and an untyped SVG does not render at all */
+export const mimeForName = (name: string) => {
+  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  return ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp"
+    : ext === "gif" ? "image/gif" : ext === "svg" ? "image/svg+xml" : ext === "avif" ? "image/avif" : ext === "bmp" ? "image/bmp" : "";
+};
+
 export const extFor = (type: string) =>
   type === "image/png" ? "png" : type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp"
     : type === "image/gif" ? "gif" : type === "image/svg+xml" ? "svg" : type === "image/avif" ? "avif" : "bin";
@@ -396,7 +405,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
         if (!e) continue;
         if (++n % 5 === 0) setStatus(`Unpacking artwork… ${n}`);
         try {
-          const blob = zipEntryBlob(f, e, e.name.endsWith(".png") ? "image/png" : e.name.endsWith(".jpg") ? "image/jpeg" : "");
+          const blob = zipEntryBlob(f, e, mimeForName(e.name));
           /* into the store as a real blob (a slice of the file on disk) */
           if (await putArt(id, blob)) { noteArtId(id); assets[id] = holdArt(id, blob); }
         } catch { /* unreadable entry — that frame stays blank */ }
@@ -514,7 +523,9 @@ export async function runExport(
         : scope === "all" ? d.pages.map((_, i) => i)
         : d.pages.map((_, i) => i).filter((i) =>
             i + 1 >= Math.min(exportFrom, exportTo) && i + 1 <= Math.max(exportFrom, exportTo));
-    if (!idxs.length) { setStatus("No pages in that range."); return; }
+    /* finishExport, or the progress overlay stays over the editor and
+       every later export is refused as "already running" */
+    if (!idxs.length) { finishExport(ed, null); setStatus("No pages in that range."); return; }
     if (format === "pdf") {
       const sub = { ...d, pages: idxs.map((i) => d.pages[i]) };
       const { exportPdf } = await import("@/lib/pdfExport");
