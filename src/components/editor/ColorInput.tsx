@@ -27,6 +27,9 @@ export interface ColorInputProps {
   value?: string;
   onChange?: (e: Ev) => void;
   onInput?: (e: Ev) => void;
+  /* Cancel/Escape for a field with live (onInput) changes: undo them.
+     Without it the picker restores the color it opened with. */
+  onCancel?: () => void;
   title?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -93,6 +96,9 @@ interface Req {
   value: string;
   onInput?: (e: Ev) => void;
   onChange?: (e: Ev) => void;
+  onCancel?: () => void;
+  /* the field's value was a real color (not a gradient / mixed / unset) */
+  known: boolean;
   /* the field that opened it, to mirror the live color on its swatch */
   onLive?: (hex: string) => void;
 }
@@ -130,22 +136,67 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
   const top = below ? req.rect.bottom + 6 : Math.max(6, req.rect.top - H - 6);
 
   /* every click or drag lands here: the preview, the fields and the live
-     value all follow the LAST thing clicked; the picker stays open */
+     value all follow the LAST thing clicked; the picker stays open.
+
+     History: a field that gives us onInput (a live, non-committing
+     change) is only COMMITTED once, by OK — picking five colors and
+     pressing OK is one undo step, and Cancel leaves no trace. A field
+     with onChange alone has no live channel, so each finished pick is
+     its change (as with the native control) and OK does not repeat it. */
+  const liveOnly = !!req.onInput;
+  const committed = useRef(start);
   const apply = (h: number, s: number, v: number, final: boolean) => {
     const next = hsvToHex(h, s, v);
     hexRef.current = next;
     setHsv([h, s, v]); setHex(next); setHexField(next);
     req.onLive?.(next);
-    req.onInput?.(ev(next));
-    if (final) req.onChange?.(ev(next));
+    if (liveOnly) req.onInput?.(ev(next));
+    else if (final && next !== committed.current) { committed.current = next; req.onChange?.(ev(next)); }
   };
   const pick = (c: string, final = true) => {
     const [r, g, b] = hexToRgb(c);
     const [h, s, v] = rgbToHsv(r, g, b);
     apply(s === 0 ? hsv[0] : h, s, v, final);     // a gray keeps the hue so the square stays put
   };
-  const ok = () => { if (hex !== start) { pushRecent(hex); req.onChange?.(ev(hex)); } dismiss(); };
-  const cancel = () => { req.onLive?.(start); req.onInput?.(ev(start)); if (hex !== start) req.onChange?.(ev(start)); dismiss(); };
+  const ok = () => {
+    const cur = hexRef.current;
+    if (cur !== start) pushRecent(cur);
+    if (cur !== committed.current) { committed.current = cur; req.onChange?.(ev(cur)); }
+    dismiss();
+  };
+  const cancel = () => {
+    req.onLive?.(req.known ? start : "");
+    if (liveOnly) {
+      if (hexRef.current !== start || !req.known) {
+        /* the field's own undo when it has one; else put the opening
+           color back — but never a color the field did not actually have */
+        if (req.onCancel) req.onCancel();
+        else if (req.known) req.onInput?.(ev(start));
+      }
+    }
+    else if (committed.current !== start) req.onChange?.(ev(start));
+    dismiss();
+  };
+  /* The picker owns the keyboard while it is open. Focus stays on whatever
+     was clicked (a swatch, the field that opened it), so keys used to fall
+     through to the editor: Escape deselected the element and left the
+     picker up, Delete removed the selected element, B/T/L inserted things.
+     Capture phase on window, ahead of the editor's own listener. */
+  const popRef = useRef<HTMLDivElement>(null);
+  const keyFns = useRef({ cancel, sampling });
+  keyFns.current = { cancel, sampling };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keyFns.current.sampling) return;            // the eyedropper handles its own Escape
+      const t = e.target as HTMLElement | null;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); keyFns.current.cancel(); return; }
+      const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA") && !!popRef.current?.contains(t);
+      if (typing) return;                             // the hex field
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   const drag = (el: HTMLElement | null, e: React.PointerEvent, at: (x: number, y: number, final: boolean) => void) => {
     if (!el) return;
@@ -188,9 +239,8 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
   return (
     <>
       <div className="menuBackdrop" style={{ zIndex: 419 }} onPointerDown={ok} />
-      <div className={"colorPop" + (sampling ? " sampling" : "")} style={{ left, top }} role="dialog" aria-label="Color"
-        onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }}>
+      <div ref={popRef} className={"colorPop" + (sampling ? " sampling" : "")} style={{ left, top }} role="dialog" aria-label="Color"
+        onPointerDown={(e) => e.stopPropagation()}>
         <div className="colorTop">
           <div className="colorSq" ref={sqRef} style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hueHex})` }}
             onPointerDown={dragSquare}>
@@ -249,7 +299,7 @@ function Picker({ req, dismiss }: { req: Req; dismiss: () => void }) {
 
 /* ---------------- the field ---------------- */
 
-export function ColorInput({ value, onChange, onInput, title, className, style, disabled }: ColorInputProps) {
+export function ColorInput({ value, onChange, onInput, onCancel, title, className, style, disabled }: ColorInputProps) {
   const [live, setLive] = useState<string | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const shown = live ?? (isHex(value || "") ? (value as string).toLowerCase() : null);
@@ -261,8 +311,9 @@ export function ColorInput({ value, onChange, onInput, title, className, style, 
     hostOpen({
       rect: btnRef.current.getBoundingClientRect(),
       value: shown ?? "#000000",
-      onInput, onChange,
-      onLive: (hex) => setLive(hex),
+      onInput, onChange, onCancel,
+      known: shown != null,
+      onLive: (hex) => setLive(hex || null),
     });
   };
   return (

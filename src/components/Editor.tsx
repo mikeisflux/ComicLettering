@@ -638,6 +638,18 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     autosave(); force();
   }, [autosave, flushNudge]);
 
+  /* Drop every live, uncommitted change: the document goes back to the
+     current history entry. The color picker's Cancel uses it — a field
+     that does not know its starting color (a gradient fill, a mixed
+     selection) could only "restore" by painting black. */
+  const revertLive = useCallback(() => {
+    const snap = histRef.current[hIndexRef.current];
+    if (!snap) return;
+    docRef.current = JSON.parse(snap);
+    reseedIds(docRef.current!);
+    force();
+  }, []);
+
   const redo = useCallback(() => {
     if (editingIdRef.current) keyFnsRef.current.finishEditing?.();
     flushNudge();
@@ -1240,7 +1252,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     customFontIdsRef, fileImageRef, filePanelImageRef, fileOpenRef, fileArtPagesRef, fileLetteringRef,
     fileFontRef, fileStampRef,
     force, commit, autosave, undo, redo, setStatus, select, setSelId,
-    setEditingId, finishEditing, mutateSel, startDrag, pagePoint, fitZoom, startTuck, startInstaction, startTrimUp, tracePurpose,
+    setEditingId, finishEditing, mutateSel, startDrag, pagePoint, fitZoom, startTuck, startInstaction, startTrimUp, tracePurpose, revertLive,
     selectAllOnPage, installApp, appInstalled, showInstallHelp, setShowInstallHelp,
     showAssocHelp, setShowAssocHelp, showShortcuts, setShowShortcuts, showBugReport, setShowBugReport, winHide, toggleWindow, showTab, setAskAddPage,
     thumbOf, exportCancelRef, ensureCustomFont, areaRef, pageDivRef, loadPageArt,

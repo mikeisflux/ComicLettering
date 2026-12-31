@@ -168,6 +168,8 @@ export interface EditorCtx {
   fitZoom: (forceFit: boolean) => void;
   /* enter Tuck Back trace mode (requires lettering, balloon or text box selected) */
   startTuck: (tool?: "lasso" | "pen") => void;
+  /* discard live, uncommitted changes (back to the current history entry) */
+  revertLive: () => void;
   /* Instaction: arm the same trace tool to draw action lines around an object */
   startInstaction: () => void;
   /* Trim Up: lasso strokes of the selected Instaction burst to remove them */

@@ -595,7 +595,8 @@ export function renderFormatBar(ed: EditorCtx) {
           <div className="palCustom">
             <ColorInput title="Custom stroke color — opens the color picker" value={ed.selEl && "stroke" in ed.selEl ? (ed.selEl as { stroke: string }).stroke : undefined}
               onInput={(e) => applyQuickStroke(ed, e.target.value, true)}
-              onChange={(e) => applyQuickStroke(ed, e.target.value, true)} />
+              onChange={(e) => applyQuickStroke(ed, e.target.value, "keep")}
+              onCancel={ed.revertLive} />
             <span>Custom color… <small>any color, with picker and eyedropper</small></span>
           </div>
         </div>
@@ -624,8 +625,10 @@ export function renderFormatBar(ed: EditorCtx) {
               </div>
               <div className="palCustom">
                 <ColorInput title="Custom fill color — opens the color picker"
+                  value={ed.selEl && "fill" in ed.selEl && ed.selEl.fill.kind === "solid" ? ed.selEl.fill.a : undefined}
                   onInput={(e) => applyQuickFill(ed, { solidColor: e.target.value }, true)}
-                  onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value }, true)} />
+                  onChange={(e) => applyQuickFill(ed, { solidColor: e.target.value }, "keep")}
+                  onCancel={ed.revertLive} />
                 <span>Custom color… <small>any color, with picker and eyedropper</small></span>
               </div>
             </div>
@@ -704,7 +707,8 @@ export function renderFormatBar(ed: EditorCtx) {
           <div className="palCustom">
             <ColorInput title="Custom text color — opens the color picker" value={selTs?.fillA}
               onInput={(e) => ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; }, false)}
-              onChange={(e) => ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; })} />
+              onChange={(e) => ed.mutateText((x) => { x.ts.fillA = e.target.value; x.ts.fillB = null; })}
+              onCancel={ed.revertLive} />
             <span>Custom color… <small>any color, with picker and eyedropper</small></span>
           </div>
         </div>

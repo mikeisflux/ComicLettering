@@ -183,7 +183,7 @@ export function duplicateSel(ed: EditorCtx) {
 
 /* quick fill/stroke from the format-bar pickers — applies to the selected
    balloon/panel/lettering, or the page background when nothing is selected */
-export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradient?: [string, string]; stops?: GradStop[] }, live = false) {
+export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradient?: [string, string]; stops?: GradStop[] }, live: boolean | "keep" = false) {
   const { docRef, pageIndexRef, selId, setStatus, commit, setShowFill, force } = ed;
   const d = docRef.current!;
   const p = d.pages[pageIndexRef.current];
@@ -206,14 +206,15 @@ export function applyQuickFill(ed: EditorCtx, opt: { solidColor?: string; gradie
   } else {
     p.bg = asFill();
   }
-  if (live) { force(); return; }
+  if (live === true) { force(); return; }
   commit();
-  setShowFill(false);
+  /* "keep": the custom picker's OK — write history, leave the palette up */
+  if (live !== "keep") setShowFill(false);
 }
 
 /* `live`: a drag in the custom color picker — show it, keep the palette
    open and do not write history (the release commits) */
-export function applyQuickStroke(ed: EditorCtx, color: string, live = false) {
+export function applyQuickStroke(ed: EditorCtx, color: string, live: boolean | "keep" = false) {
   const { docRef, pageIndexRef, selId, setStatus, setShowStroke, commit, force } = ed;
   const d = docRef.current!;
   const p = d.pages[pageIndexRef.current];
@@ -231,9 +232,9 @@ export function applyQuickStroke(ed: EditorCtx, color: string, live = false) {
     /* Instaction strokes are ink — the toolbar's stroke color is their color */
     el.color = color;
   }
-  if (live) { force(); return; }
+  if (live === true) { force(); return; }
   commit();
-  setShowStroke(false);
+  if (live !== "keep") setShowStroke(false);
 }
 
 /* Copy / cut / paste carry the WHOLE selection (they used to take only the
