@@ -7,7 +7,7 @@ import {
 import { balloonGeom, arcTextLayout } from "./geometry";
 import { paintFill } from "./fills";
 import { BrushKey, brushScale, brushTile } from "./brushes";
-import { glowByKey, glowChain, glowPasses, glowReach, pathBounds, shapeGlowSize } from "./glows";
+import { balloonHalo, glowByKey, glowChain, glowPasses, glowReach, pathBounds, shapeGlowSize, textHalo } from "./glows";
 import { Oval, ovalBox, textOval, wrapOval, wrapOvalRuns } from "./ovalText";
 import { boltReach, boltSeed, drawBolts } from "./lightning";
 import { Warp, drawWarped, isWarped, warpBounds, warpCells, warpStretch } from "./warp";
@@ -240,8 +240,7 @@ function drawRichText(
         const cw = ctx.measureText(cl.ch).width + tr;
         if (ts.shadow) {
           ctx.save();
-          ctx.shadowColor = ts.shadowC || "#00000088";
-          { const k = ctxScale(ctx); ctx.shadowOffsetX = ts.size * 0.05 * k; ctx.shadowOffsetY = ts.size * 0.05 * k; ctx.shadowBlur = ts.size * 0.06 * k; }
+          textShadow(ctx, ts);
           /* cast from the outline when there is one — as the plain path and
              the DOM do; a fill-only shadow was visibly smaller on bold runs */
           if (ts.outlineW > 0) { ctx.lineWidth = ts.outlineW; ctx.strokeStyle = ts.outlineC; ctx.strokeText(cl.ch, x, yGlyph(y)); }
@@ -315,8 +314,7 @@ function drawWarpedText(
     ctx.rotate(p.rot);
     if (ts.shadow) {
       ctx.save();
-      ctx.shadowColor = ts.shadowC || "#00000088";
-      { const k = ctxScale(ctx); ctx.shadowOffsetX = ts.size * 0.05 * k; ctx.shadowOffsetY = ts.size * 0.05 * k; ctx.shadowBlur = ts.size * 0.06 * k; }
+      textShadow(ctx, ts, true);            // each glyph has its own rotation
       ctx.fillStyle = fill; ctx.fillText(ch, 0, 0);
       ctx.restore();
     }
@@ -512,11 +510,7 @@ export function drawStyledText(
     const x = xFor(ts.align, li);
     if (ts.shadow) {
       ctx.save();
-      ctx.shadowColor = ts.shadowC || "#00000088";
-      { const k = ctxScale(ctx);
-        ctx.shadowOffsetX = ts.size * 0.05 * k;
-        ctx.shadowOffsetY = ts.size * 0.05 * k;
-        ctx.shadowBlur = ts.size * 0.06 * k; }
+      textShadow(ctx, ts);
       if (ts.outlineW > 0) {
         ctx.lineWidth = ts.outlineW;
         ctx.strokeStyle = ts.outlineC;
@@ -658,13 +652,28 @@ function drawCoverWithFilter(
    every offset/blur is multiplied by the context's scale, or a 450 dpi
    export had shadows half the size the editor showed (and thumbnails
    had giant ones). Values match the DOM: art 8/8/12, balloons 8/8/10. */
+/* Canvas shadow offsets are in DEVICE space and ignore the transform; the
+   editor's shadow lives inside the rotated/flipped element. Push the offset
+   through the current transform so a turned balloon throws its shadow the
+   same way in print as on screen. */
+function shadowOff(ctx: CanvasRenderingContext2D, o: number) {
+  const m = ctx.getTransform();
+  ctx.shadowOffsetX = (m.a + m.c) * o; ctx.shadowOffsetY = (m.b + m.d) * o;
+}
 function shapeShadow(ctx: CanvasRenderingContext2D, on: boolean, offset: number, blur: number) {
   if (!on) return;
-  const k = ctxScale(ctx);
   ctx.shadowColor = "#00000059";
-  ctx.shadowOffsetX = offset * k;
-  ctx.shadowOffsetY = offset * k;
-  ctx.shadowBlur = blur * k;
+  shadowOff(ctx, offset);
+  ctx.shadowBlur = blur * ctxScale(ctx);
+}
+/* lettering's drop shadow — drop-shadow(… 0.06·size) blurs with σ = that
+   radius, canvas shadowBlur with half of it: doubled, as for the glows */
+function textShadow(ctx: CanvasRenderingContext2D, ts: TextStyle, perGlyph = false) {
+  ctx.shadowColor = ts.shadowC || "#00000088";
+  const k = ctxScale(ctx);
+  if (perGlyph) { ctx.shadowOffsetX = ts.size * 0.05 * k; ctx.shadowOffsetY = ts.size * 0.05 * k; }
+  else shadowOff(ctx, ts.size * 0.05);
+  ctx.shadowBlur = ts.size * 0.12 * k;
 }
 function clearShadow(ctx: CanvasRenderingContext2D) {
   ctx.shadowColor = "transparent";
@@ -754,7 +763,14 @@ function drawEl(
       if (el.shadow && !(el.fade && !el.fade.to)) {
         c.save();
         shapeShadow(c, true, 8, 12);
-        c.fillStyle = el.type === "panel" ? "#ffffff" : "#00000001";
+        if (el.type !== "panel") {
+          /* an opaque box casts the shadow; clipping to OUTSIDE the box
+             keeps the box itself off a transparent PNG (the near-clear fill
+             used here cast a shadow just as near-clear: none at all) */
+          const outside = new Path2D(); outside.rect(-1e5, -1e5, 2e5, 2e5); outside.addPath(rectPath);
+          c.clip(outside, "evenodd");
+        }
+        c.fillStyle = el.type === "panel" ? "#ffffff" : "#000000";
         c.fill(rectPath);
         c.restore();
       }
@@ -884,7 +900,7 @@ function drawEl(
     }
     if (el.shadow) {
       ctx.save();
-      shapeShadow(ctx, true, 8, 10);
+      shapeShadow(ctx, true, 8, 20);        // drop-shadow(8px 8px 10px): σ = 10
       ctx.fillStyle = "#ffffff";
       ctx.fill(path);
       ctx.restore();
@@ -1061,12 +1077,13 @@ const pastTrim = (b: TrimRect, r: TrimRect) =>
 const pastSpine = (b: TrimRect, trimX: number, side: 1 | -1) =>
   side === 1 ? b.x1 > trimX + 0.5 : b.x0 < trimX - 0.5;
 
-export function balloonCrossesTrim(el: BalloonEl, r: TrimRect) { return pastTrim(balloonInkBounds(el), r); }
-export function textCrossesTrim(el: TextEl, r: TrimRect) { return pastTrim(textInkBounds(el), r); }
+const grown = (b: TrimRect, d: number): TrimRect => ({ x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d });
+export function balloonCrossesTrim(el: BalloonEl, r: TrimRect) { return pastTrim(grown(balloonInkBounds(el), balloonHalo(el)), r); }
+export function textCrossesTrim(el: TextEl, r: TrimRect) { return pastTrim(grown(textInkBounds(el), textHalo(el.ts)), r); }
 export function stampCrossesTrim(el: ImageEl, r: TrimRect) { return !!el.stamp && pastTrim(stampInkBounds(el), r); }
 
-export function balloonCrossesSpine(el: BalloonEl, trimX: number, side: 1 | -1) { return pastSpine(balloonInkBounds(el), trimX, side); }
-export function textCrossesSpine(el: TextEl, trimX: number, side: 1 | -1) { return pastSpine(textInkBounds(el), trimX, side); }
+export function balloonCrossesSpine(el: BalloonEl, trimX: number, side: 1 | -1) { return pastSpine(grown(balloonInkBounds(el), balloonHalo(el)), trimX, side); }
+export function textCrossesSpine(el: TextEl, trimX: number, side: 1 | -1) { return pastSpine(grown(textInkBounds(el), textHalo(el.ts)), trimX, side); }
 export function stampCrossesSpine(el: ImageEl, trimX: number, side: 1 | -1) { return !!el.stamp && pastSpine(stampInkBounds(el), trimX, side); }
 
 /* dispatch to each item's own test; anything else (art, panels) is exempt */

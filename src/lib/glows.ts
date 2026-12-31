@@ -108,6 +108,20 @@ export function glowChain(ink: HTMLCanvasElement, passes: Pass[], k: number): HT
     memory — a page-size SFX at print DPI pads four scratch canvases. */
 export const glowReach = (passes: { blur: number }[]) => Math.sqrt(passes.reduce((s, p) => s + p.blur * p.blur, 0)) * 2.6;
 
+/** How far a balloon's ink reaches past its outline bounds: the shape glow,
+    the outline's half width, the drop shadow. The bleed-line tests add it —
+    a glowing balloon sitting just inside the trim sent its halo out through
+    the bleed to the sheet edge, because only the bare outline was tested. */
+export function balloonHalo(el: { glow?: string; glowW?: number; w: number; h: number; strokeW: number; shadow?: boolean }): number {
+  const g = el.glow && el.glow !== "none" ? glowReach(glowPasses(el.glow, shapeGlowSize(el.w, el.h), el.glowW ?? 1)) : 0;
+  return Math.max(g, el.shadow ? 28 : 0) + el.strokeW / 2;
+}
+/** …and lettering: its glow, outline and shadow */
+export function textHalo(ts: { glow?: string; glowW?: number; size: number; outlineW: number; shadow?: boolean }): number {
+  const g = ts.glow && ts.glow !== "none" ? glowReach(glowPasses(ts.glow, ts.size, ts.glowW ?? 1)) : 0;
+  return Math.max(g, ts.shadow ? ts.size * 0.17 : 0) + ts.outlineW / 2;
+}
+
 /** Bounds of an SVG path string in its own coordinates. Path2D has no
     bounds API; a hidden <path> in the document gives them (a detached
     element's getBBox is empty in some engines). */

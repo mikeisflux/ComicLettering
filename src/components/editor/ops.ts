@@ -1180,8 +1180,13 @@ export function nextAid(ed: EditorCtx): string {
       }
     }
   }
-  let id = "a" + aidRef.current++;
-  while (used.has(id) || artIdTaken(id)) id = "a" + aidRef.current++;
+  /* globally unique, not a per-browser counter: "a7" on this computer and
+     "a7" on a collaborator's were different pictures, and opening one
+     book's file overwrote the other's art in the shared local store */
+  const fresh = () => "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  void aidRef;
+  let id = fresh();
+  while (used.has(id) || artIdTaken(id)) id = fresh();
   noteArtId(id);
   return id;
 }

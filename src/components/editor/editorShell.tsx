@@ -190,6 +190,44 @@ function PageList({ ed, thumbs }: { ed: EditorCtx; thumbs: Record<number, string
   );
 }
 
+/* "Add new pages" — rendered at the editor ROOT, not inside the Pages panel:
+   with that panel hidden (the phone default, or Window → Pages off) the
+   toolbar's New Page and Insert → New Page opened a dialog nobody could
+   see, while its "a modal is open" flag froze Undo, Delete and the hotkeys
+   until Escape. */
+export function renderAddPageDialog(ed: EditorCtx, sh: ShellProps) {
+  const { setAskAddPage, pageIndex } = ed;
+  if (!sh.askAddPage) return null;
+  return (
+    /* where should the new page go? Inserting shifts every later
+       page, so ask rather than guess. */
+    <div className="setupOverlay" onPointerDown={(e) => { if (e.target === e.currentTarget) setAskAddPage(false); }}>
+      <div className="setupDlg" style={{ width: 330 }}>
+        <div className="setupTitle">Add new pages</div>
+        <div className="setupBody" style={{ flexDirection: "column", gap: 10 }}>
+          {/* renderPagesPanel is a plain function (no hooks) — the
+              quantity lives in the input itself and is read on click */}
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13.5 }}>
+            How many pages:
+            <input id="addPageQty" type="number" min={1} max={200} defaultValue={1}
+              style={{ width: 64, padding: "4px 6px", fontSize: 14 }}
+              onFocus={(e) => e.currentTarget.select()} />
+          </label>
+          <div className="tailChoices">
+            <button onClick={() => { addPageAt(ed, pageIndex, addPageQty()); }}>
+              Before page {pageIndex + 1}
+            </button>
+            <button onClick={() => { addPageAt(ed, pageIndex + 1, addPageQty()); }}>
+              After page {pageIndex + 1}
+            </button>
+          </div>
+          <div className="tips">New pages use this page&apos;s size and margins.</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function renderPagesPanel(ed: EditorCtx, sh: ShellProps) {
   const { setAskAddPage, pageIndex } = ed;
   const doc = ed.doc!;
@@ -203,34 +241,6 @@ export function renderPagesPanel(ed: EditorCtx, sh: ShellProps) {
         <button onClick={() => setAskAddPage(true)}>+ Page</button>
         <button onClick={() => deletePage(ed)} title="Delete this page (right-click a thumbnail for more)">Delete</button>
       </div>
-      {sh.askAddPage && (
-        /* where should the new page go? Inserting shifts every later
-           page, so ask rather than guess. */
-        <div className="setupOverlay" onPointerDown={(e) => { if (e.target === e.currentTarget) setAskAddPage(false); }}>
-          <div className="setupDlg" style={{ width: 330 }}>
-            <div className="setupTitle">Add new pages</div>
-            <div className="setupBody" style={{ flexDirection: "column", gap: 10 }}>
-              {/* renderPagesPanel is a plain function (no hooks) — the
-                  quantity lives in the input itself and is read on click */}
-              <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13.5 }}>
-                How many pages:
-                <input id="addPageQty" type="number" min={1} max={200} defaultValue={1}
-                  style={{ width: 64, padding: "4px 6px", fontSize: 14 }}
-                  onFocus={(e) => e.currentTarget.select()} />
-              </label>
-              <div className="tailChoices">
-                <button onClick={() => { addPageAt(ed, pageIndex, addPageQty()); }}>
-                  Before page {pageIndex + 1}
-                </button>
-                <button onClick={() => { addPageAt(ed, pageIndex + 1, addPageQty()); }}>
-                  After page {pageIndex + 1}
-                </button>
-              </div>
-              <div className="tips">New pages use this page&apos;s size and margins.</div>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="pageActs">
         <button onClick={() => duplicatePage(ed)} title="Duplicate this page">Duplicate</button>
         <button onClick={() => movePage(ed, -1)} disabled={pageIndex === 0} title="Move page up">↑</button>

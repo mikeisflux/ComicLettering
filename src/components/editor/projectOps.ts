@@ -4,7 +4,7 @@
 import { demoLock } from "@/lib/storeMode";
 import {
   Assets, BalloonEl, Doc, TextEl, normalizeDoc, reseedIds, starterDoc } from "@/lib/model";
-import { artSize, fmtBytes, holdArt, noteArtId, putArt, releaseAllArt } from "@/lib/assetStore";
+import { artSize, fmtBytes, getArt, holdArt, noteArtId, putArt, releaseAllArt } from "@/lib/assetStore";
 import { ZipWriter, isZip, readZipDirectory, zipEntryBlob, zipEntryText } from "@/lib/zipFile";
 import { ensureDocFonts } from "./useFontsStamps";
 import {
@@ -12,7 +12,7 @@ import {
 import { LT_URL, ProofMatch } from "./textHelpers";
 import { EditorCtx } from "./ctx";
 import { askText } from "./askText";
-import { ensureAllArt, refitLegacyLettering, releaseOffscreenArt } from "./ops";
+import { ensureAllArt, nextAid, refitLegacyLettering, releaseOffscreenArt } from "./ops";
 import { launchFireworks } from "./fireworks";
 
 
@@ -100,9 +100,32 @@ export async function refreshProjects(ed: EditorCtx) {
    and a 140-page book of them is gigabytes — not something to push through a
    project save. Small generated artwork (tuck cutouts, stamps) is still a data
    URL and travels with the document as before. */
-export async function portableAssets(assets: Assets, inlineUnder = 600_000, budget = 8_000_000): Promise<{ assets: Assets; local: number }> {
+export async function portableAssets(
+  assets: Assets, inlineUnder = 600_000, budget = 8_000_000,
+  /* the whole book: art on pages NOT in memory is read from the local
+     store. Only the pages on screen are materialised, and a save built
+     from those alone replaced the server copy with a subset — stamps and
+     Tuck Back cutouts on every other page came back blank elsewhere. */
+  doc?: Doc | null,
+): Promise<{ assets: Assets; local: number }> {
   const out: Assets = {};
   let local = 0, used = 0;
+  if (doc) {
+    const seen = new Set<string>(Object.keys(assets));
+    for (const pg of doc.pages) {
+      for (const e of pg.els) {
+        const id = "img" in e ? (e.img as string | null) : null;
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        try {
+          const b = await getArt(id);
+          if (!b) continue;                                  // not on this computer
+          if (b.size <= inlineUnder && used + b.size <= budget) { out[id] = await blobToDataUrl(b); used += b.size; }
+          else local++;
+        } catch { /* unreadable — it stays local */ }
+      }
+    }
+  }
   for (const [id, url] of Object.entries(assets)) {
     if (typeof url !== "string" || !url.startsWith("blob:")) { out[id] = url; continue; }
     /* every stored image is a blob: URL once it reaches the art store —
@@ -132,7 +155,29 @@ let saveInFlight = false;
 
 /* the server's updatedAt for the book that is open — sent back with each
    save so the server can refuse to overwrite a teammate's newer save */
-let openedAt: { id: string; at: string } | null = null;
+const OPENED_KEY = "lmc.openedAt";
+let openedAt: { id: string; at: string } | null = (() => {
+  /* kept across reloads: the open book comes back from the autosave, and
+     without its timestamp the next save went through unconditionally —
+     over a teammate's (or another device's) newer save */
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const v = JSON.parse(localStorage.getItem(OPENED_KEY) || "null");
+    return v && typeof v.id === "string" && typeof v.at === "string" ? v : null;
+  } catch { return null; }
+})();
+function setOpenedAt(v: { id: string; at: string } | null) {
+  openedAt = v;
+  try { if (v) localStorage.setItem(OPENED_KEY, JSON.stringify(v)); else localStorage.removeItem(OPENED_KEY); } catch { /* private mode */ }
+}
+
+/* Which document the editor holds. Bumped whenever another one takes its
+   place (open, import, new): a save that started on the previous document
+   must not relabel the one now on screen as its own — the NEXT save then
+   overwrote that other project. */
+let docEpoch = 0;
+/* the latest Open wins: two quick clicks used to interleave */
+let loadSeq = 0;
 
 export async function saveProject(ed: EditorCtx, saveAs: boolean) {
   const { demo, setStatus, current, setCurrent, docRef, assetsRef } = ed;
@@ -145,6 +190,7 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
   }
   if (saveInFlight) return;
   const d = docRef.current!;
+  const epoch = docEpoch;
   let target = current;
   let name = current?.name;
   if (saveAs || !target) {
@@ -160,7 +206,7 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
     /* the rail's renderer: it fetches page 1's art from the store, so the
        library card is not blank when page 1 was never visited this session */
     try { thumbnail = await ed.thumbOf(0); } catch { try { thumbnail = await docThumbnail(d, assetsRef.current); } catch { /* optional */ } }
-    const { assets: portable, local } = await portableAssets(assetsRef.current);
+    const { assets: portable, local } = await portableAssets(assetsRef.current, undefined, undefined, d);
     const baseUpdatedAt = target && openedAt?.id === target.id ? openedAt.at : undefined;
     const payload = { name, data: { doc: d, assets: portable }, thumbnail, baseUpdatedAt };
     const res = target
@@ -168,7 +214,14 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
       : await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     if (!res.ok) throw await libraryError(res);
     const meta = await res.json();
-    if (typeof meta.updatedAt === "string") openedAt = { id: meta.id, at: meta.updatedAt };
+    if (epoch !== docEpoch) {
+      /* another book was opened while this one was saving: it IS saved,
+         but the editor now holds a different document */
+      setStatus(`Saved “${meta.name}” to the library.`);
+      refreshProjects(ed);
+      return;
+    }
+    if (typeof meta.updatedAt === "string") setOpenedAt({ id: meta.id, at: meta.updatedAt });
     setCurrent({ id: meta.id, name: meta.name });
     setStatus(local
       ? `Saved “${meta.name}” to the library. ${local} page image${local > 1 ? "s stay" : " stays"} on this computer — they are too large to upload.`
@@ -189,6 +242,8 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
 export function newDocument(ed: EditorCtx) {
   const { docRef, assetsRef, histRef, hIndexRef, setCurrent, setSelId, setEditingId, setPageIndex, setThumbs, autosave, force, fitZoom } = ed;
   if (!window.confirm("Start a new document?")) return;
+  docEpoch++;
+  setOpenedAt(null);
   if (ed.editingIdRef.current) ed.finishEditing();
   docRef.current = starterDoc();
   assetsRef.current = {};
@@ -206,12 +261,15 @@ export function newDocument(ed: EditorCtx) {
 export async function loadProject(ed: EditorCtx, id: string) {
   const { setStatus, docRef, assetsRef, reseedAids, histRef, hIndexRef, setCurrent, setSelId, setEditingId, setPageIndex, setThumbs, autosave, force, fitZoom } = ed;
   setStatus("Loading project…");
+  const mine = ++loadSeq;
   try {
     const res = await fetch(`/api/projects/${id}`);
     if (!res.ok) throw await libraryError(res);
     const p = await res.json();
+    if (mine !== loadSeq) return;              // a later Open superseded this one
     const payload = p.data;
     if (!payload?.doc?.pages) throw new Error("bad project data");
+    docEpoch++;
     docRef.current = normalizeDoc(payload.doc);
     /* release this tab's object URLs only. The local art store is shared
        by EVERY book on this computer — page scans never leave it (they are
@@ -221,11 +279,11 @@ export async function loadProject(ed: EditorCtx, id: string) {
     assetsRef.current = payload.assets || {};
     reseedIds(docRef.current!);
     reseedAids();
-    await storeInlineAssets(assetsRef.current);
+    await storeInlineAssets(ed, assetsRef.current);
     try { await refitLegacyLettering(docRef.current!); } catch { /* best-effort */ }
     histRef.current = [JSON.stringify(docRef.current)];
     hIndexRef.current = 0;
-    openedAt = typeof p.updatedAt === "string" ? { id: p.id, at: p.updatedAt } : null;
+    setOpenedAt(typeof p.updatedAt === "string" ? { id: p.id, at: p.updatedAt } : null);
     setCurrent({ id: p.id, name: p.name });
     setSelId(null); setEditingId(null); setPageIndex(0);
     setThumbs({});
@@ -277,14 +335,33 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
    a library save or an .lmc) go into the local art store as blobs: the
    autosave stores the document only and pages materialise art from the
    store, so anything left as a data URL in memory was gone after a refresh. */
-async function storeInlineAssets(assets: Assets) {
-  for (const [id, url] of Object.entries(assets)) {
+async function storeInlineAssets(ed: EditorCtx, assets: Assets) {
+  for (const [id0, url] of Object.entries(assets)) {
     if (typeof url !== "string" || !url.startsWith("data:")) continue;
     try {
       const blob = await fetch(url).then((r) => r.blob());
+      const id = await freeArtId(ed, id0, blob, assets);
       if (await putArt(id, blob)) { noteArtId(id); assets[id] = holdArt(id, blob); }
     } catch { /* keep the data URL — it still renders this session */ }
   }
+}
+
+/* The id to store an incoming picture under. Art ids used to be plain
+   per-browser counters (a1, a2, …) in ONE store shared by every book, so
+   a book made on another computer brought ids this computer already used
+   for different pictures — and opening it overwrote them: another book's
+   stamps, cutouts, even its page scans. When a DIFFERENT picture already
+   lives under the id, the incoming one takes a fresh id and the document
+   is repointed; the same picture (same bytes count) is left as it is. */
+async function freeArtId(ed: EditorCtx, id: string, blob: Blob, assets: Assets): Promise<string> {
+  let have: Blob | null = null;
+  try { have = await getArt(id); } catch { /* no store */ }
+  if (!have || have.size === blob.size) return id;
+  const nid = nextAid(ed);
+  const d = ed.docRef.current;
+  if (d) for (const pg of d.pages) for (const e of pg.els) if ("img" in e && e.img === id) (e as { img: string | null }).img = nid;
+  if (id in assets) { assets[nid] = assets[id]; delete assets[id]; }
+  return nid;
 }
 
 /* the inverse of extFor, for entries read back out of an .lmc: only png
@@ -392,6 +469,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
       d = payload.doc;
       if (d?.app !== "comiclettering" || !Array.isArray(d.pages) || d.pages.length === 0) throw new Error("not a ComicLettering project");
       if ((d as { version?: number }).version !== 2) throw new Error("this file is from an old version");
+      docEpoch++;
       docRef.current = normalizeDoc(d);
       releaseAllArt();   // see loadProject — the store is shared, never cleared here
       reseedIds(d);
@@ -406,8 +484,11 @@ export async function importJSON(ed: EditorCtx, f: File) {
         if (++n % 5 === 0) setStatus(`Unpacking artwork… ${n}`);
         try {
           const blob = zipEntryBlob(f, e, mimeForName(e.name));
-          /* into the store as a real blob (a slice of the file on disk) */
-          if (await putArt(id, blob)) { noteArtId(id); assets[id] = holdArt(id, blob); }
+          /* into the store as a real blob (a slice of the file on disk) —
+             under a fresh id if this computer already holds a different
+             picture under the file's id (see freeArtId) */
+          const sid = await freeArtId(ed, id, blob, assets);
+          if (await putArt(sid, blob)) { noteArtId(sid); assets[sid] = holdArt(sid, blob); }
         } catch { /* unreadable entry — that frame stays blank */ }
       }
     } else {
@@ -419,6 +500,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
       d = payload.doc ?? payload;
       if (d?.app !== "comiclettering" || !Array.isArray(d.pages) || d.pages.length === 0) throw new Error("not a ComicLettering project");
       if ((d as { version?: number }).version !== 2) throw new Error("this file is from an old version");
+      docEpoch++;
       docRef.current = normalizeDoc(d);
       releaseAllArt();
       reseedIds(d);
@@ -429,7 +511,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
     /* every inlined data URL goes into the disk-backed store — big scans
        because base64 in the heap would sink the tab, small art because the
        autosave cannot bring it back otherwise */
-    await storeInlineAssets(assetsRef.current);
+    await storeInlineAssets(ed, assetsRef.current);
     try { await refitLegacyLettering(d); } catch { /* best-effort */ }
     histRef.current = [JSON.stringify(d)];
     hIndexRef.current = 0;

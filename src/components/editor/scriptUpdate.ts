@@ -51,25 +51,29 @@ function compatible(it: ScriptItem, el: BalloonEl | TextEl): boolean {
 
 const MATCH = 0.3;
 
-/* order-preserving alignment (weighted longest common subsequence) of the
-   script's lines against the page's existing items, best total similarity */
+/* Match the script's lines to the page's existing items by similarity
+   alone — best pairs first, each used once. It used to be an ORDER-
+   preserving alignment over the page's layer order, so a balloon that had
+   been brought to front (or any page lettered out of script order) fell
+   out of sequence, went unmatched, and an unchanged script added a second
+   copy of it. Equal scores go to the pair closest in relative position. */
 function align(items: ScriptItem[], els: (BalloonEl | TextEl)[]): Map<number, number> {
   const n = items.length, m = els.length;
-  const sim: number[][] = items.map((it) => els.map((el) => (compatible(it, el) ? lineSimilarity(it.text, el.text) : 0)));
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = 1; i <= n; i++) {
-    for (let j = 1; j <= m; j++) {
-      const s = sim[i - 1][j - 1];
-      dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1], s >= MATCH ? dp[i - 1][j - 1] + s : 0);
+  const pairs: { i: number; j: number; s: number; d: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      if (!compatible(items[i], els[j])) continue;
+      const s = lineSimilarity(items[i].text, els[j].text);
+      if (s >= MATCH) pairs.push({ i, j, s, d: Math.abs(i / Math.max(1, n - 1) - j / Math.max(1, m - 1)) });
     }
   }
+  pairs.sort((a, b) => b.s - a.s || a.d - b.d);
   const out = new Map<number, number>();
-  let i = n, j = m;
-  while (i > 0 && j > 0) {
-    const s = sim[i - 1][j - 1];
-    if (s >= MATCH && dp[i][j] === dp[i - 1][j - 1] + s) { out.set(i - 1, j - 1); i--; j--; }
-    else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
-    else j--;
+  const usedJ = new Set<number>();
+  for (const p of pairs) {
+    if (out.has(p.i) || usedJ.has(p.j)) continue;
+    out.set(p.i, p.j);
+    usedJ.add(p.j);
   }
   return out;
 }
@@ -93,9 +97,23 @@ export function updateScript(ed: EditorCtx) {
   /* the WHOLE book: the script's PAGE n is the book's page n, whatever
      page is open (Build balloons starts from the open page; an update
      has to land on the pages the balloons already live on) */
+  /* …unless the book is offset from the script: Build balloons starts on
+     the page that is OPEN (a cover in front, say), so a script built from
+     page 2 sits one page later than its own numbers. Take the shift under
+     which the most lines find their balloon; zero wins ties. */
+  const lettering = (pi: number) => (d.pages[pi]?.els ?? []).filter((e): e is BalloonEl | TextEl => (e.type === "balloon" || e.type === "text") && !e.hidden);
+  const scoreShift = (shift: number) => {
+    const groups = new Map<number, ScriptItem[]>();
+    for (const it of items) { const off = it.page - 1 + shift; if (off < 0) continue; if (!groups.has(off)) groups.set(off, []); groups.get(off)!.push(it); }
+    let hits = 0;
+    for (const [off, g] of groups) hits += align(g, lettering(off)).size;
+    return hits;
+  };
+  let shift = 0, bestHits = scoreShift(0);
+  for (const sft of [1, -1, 2, -2, 3]) { const h = scoreShift(sft); if (h > bestHits) { bestHits = h; shift = sft; } }
   const byPage = new Map<number, ScriptItem[]>();
   for (const it of items) {
-    const off = Math.max(0, it.page - 1);
+    const off = Math.max(0, it.page - 1 + shift);
     if (!byPage.has(off)) byPage.set(off, []);
     byPage.get(off)!.push(it);
   }

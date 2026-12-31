@@ -36,7 +36,7 @@ import { KeyFns, useEditorKeys } from "./editor/useEditorKeys";
 import { useFontsStamps } from "./editor/useFontsStamps";
 import { useSketchDraw } from "./editor/useSketchDraw";
 import { PenPt, ShapeBox, ShapeKind, usePenPanel } from "./editor/usePenPanel";
-import { ShellProps, renderCanvasArea, renderHiddenInputs, renderPagesPanel } from "./editor/editorShell";
+import { ShellProps, renderAddPageDialog, renderCanvasArea, renderHiddenInputs, renderPagesPanel } from "./editor/editorShell";
 import { PageSetupDialog } from "./editor/chrome";
 import { CollabState, EditorCtx, ExportProgress } from "./editor/ctx";
 import { renderCommentComposer, renderTeamDialog } from "./editor/collab";
@@ -1455,6 +1455,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
         />
       )}
       {renderHiddenInputs(ed)}
+      {renderAddPageDialog(ed, sh)}
       {/* the one color picker every color field opens (see ColorInput) */}
       <ColorPickerHost />
 
