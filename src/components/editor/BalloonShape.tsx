@@ -163,7 +163,8 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
   const g = balloonGeom(el);
   if (!g.bandFill) return null;
   const f = el.fill;
-  const gid = `bandgrad-${el.id}`, wid = `bandwedge-${el.id}`;
+  const gid = `bandgrad-${el.id}`, wid = `bandwedge-${el.id}`, oid = `bandown-${el.id}`, pid = `bandpart-${el.id}`;
+  const WORLD = "M -100000 -100000 H 100000 V 100000 H -100000 Z";
   const wedge = !!mergeBase.strokeW && !!mergeBase.bodyD && mergeBase.bodyD !== mergeBase.d;
   const fillRef = f.kind === "gradient" && joinRect ? `url(#${gid})` : f.a;
   return (
@@ -186,6 +187,19 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
             </linearGradient>
           );
         })()}
+        {/* everywhere OUTSIDE this balloon's body, and outside the partner's:
+            the band's side lines are clipped to both, so each ends exactly
+            on each outline whatever the balloons' shapes */}
+        <clipPath id={oid} clipPathUnits="userSpaceOnUse">
+          <path d={`${WORLD} ${g.d}`} clipRule="evenodd" />
+        </clipPath>
+        {mergeBase.bodyD && (
+          /* the partner's body cut out of the world, in the PARTNER's space
+             (the rectangle is large enough to stay a world once turned) */
+          <clipPath id={pid} clipPathUnits="userSpaceOnUse">
+            <path d={`${WORLD} ${mergeBase.bodyD}`} transform={mergeBase.tf} clipRule="evenodd" />
+          </clipPath>
+        )}
         {wedge && (
           /* wedge = partner's full tailed shape XOR its plain body = the tail
              only (evenodd), in this balloon's coordinate space */
@@ -199,8 +213,12 @@ export function JoinBandShape({ el, mergeBase, joinRect }: {
       {g.bandEdges && el.strokeW > 0 && (
         /* the band's sides are inked like this balloon's outline — dashed
            between whisper bubbles, so the whole chain reads as one style */
-        <path d={g.bandEdges} fill="none" stroke={el.stroke} strokeWidth={el.strokeW}
-          strokeLinejoin="round" strokeLinecap="round" strokeDasharray={g.dash ? g.dash.join(" ") : undefined} />
+        <g clipPath={`url(#${oid})`}>
+          <g clipPath={mergeBase.bodyD ? `url(#${pid})` : undefined}>
+            <path d={g.bandEdges} fill="none" stroke={el.stroke} strokeWidth={el.strokeW}
+              strokeLinejoin="round" strokeLinecap="round" strokeDasharray={g.dash ? g.dash.join(" ") : undefined} />
+          </g>
+        </g>
       )}
       {wedge && (
         /* partner's speaker-tail wedge ON TOP of the band: same fill color

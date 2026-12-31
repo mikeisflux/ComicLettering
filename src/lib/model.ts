@@ -1,4 +1,5 @@
 /* ComicLettering Studio — document model, fonts, filters, layouts. */
+import { bandToward } from "./balloonEdge";
 
 export type Align = "left" | "center" | "right" | "justify";
 export type FilterKey = "none" | "bw" | "sepia" | "vivid" | "faded" | "noir";
@@ -464,78 +465,7 @@ export interface BalloonEl extends BaseEl {
   band?: boolean;
 }
 
-/* aim a band-tail from `from` toward the center of `to` (local, unrotated) */
-function bandToward(from: BalloonEl, to: BalloonEl, keep?: BalloonEl["tail"]): BalloonEl["tail"] {
-  const fcx = from.x + from.w / 2, fcy = from.y + from.h / 2;
-  const pcx = to.x + to.w / 2, pcy = to.y + to.h / 2;
-  const prx = to.w / 2, pry = to.h / 2;
-  const seatIn = Math.max(8, to.strokeW * 2.5);
-  const [dx, dy] = rotVec(pcx - fcx, pcy - fcy, -from.rot);
-  /* edge-to-edge: the band ends just INSIDE the partner's near edge — never
-     at its center — so the open band spans balloon edge to balloon edge and
-     its inked sides can't run across the partner's body */
-  const dist = Math.hypot(dx, dy) || 1;
-  const ux = dx / dist, uy = dy / dist;
-  const rr = (prx * pry) / (Math.hypot(pry * ux, prx * uy) || 1);
-  const tipDist = Math.max(dist * 0.3, dist - rr + seatIn);
-  const t: NonNullable<BalloonEl["tail"]> = { dx: Math.round(ux * tipDist), dy: Math.round(uy * tipDist) };
-  if (keep && keep.bx != null && keep.by != null) {
-    /* Keep the user's curve generously — the connector is meant to sweep into
-       wide graceful arcs around BOTH bubbles (dragging the bend far out to
-       one side walks the band's openings around them), so the limits are
-       size-aware: with close bubbles the axis length is tiny, and bounding
-       by it alone collapsed the curve the moment the bend left the straight
-       line. Only a truly runaway bend (flung balloon-widths away — stale
-       data after big layout moves) resets to the clean midpoint. */
-    const len = Math.hypot(dx, dy) || 1;
-    const along = (keep.bx * dx + keep.by * dy) / len;      // projection on the axis
-    const perp = Math.abs(keep.bx * dy - keep.by * dx) / len; // sideways deviation
-    const reach = Math.max(len, (from.w + from.h) / 2, (to.w + to.h) / 2);
-    if (along > -reach && along < len + reach && perp <= reach * 2.5) {
-      t.bx = keep.bx; t.by = keep.by; t.tx = keep.tx; t.ty = keep.ty;
-      /* Both openings must WALK AROUND their bubbles as the curve sweeps —
-         and slightly PAST the plain center→bend ray (matching the Comic
-         Life 3 reference): at a wide extension the band should wrap around
-         each bubble and arrive hugging it, not meet it head-on. The
-         overshoot factor rotates each opening beyond the radial direction,
-         capped so it can never walk to the bubble's far side. */
-      const OVER = 1.35, CAP = 2.0;   // radians ≈ 115°
-      const swing = (base: number, toward: number) => {
-        let d = toward - base;
-        while (d > Math.PI) d -= 2 * Math.PI;
-        while (d < -Math.PI) d += 2 * Math.PI;
-        return base + Math.max(-CAP, Math.min(CAP, d * OVER));
-      };
-      /* THIS balloon's opening: overshot from the partner axis toward the
-         bend (local frame) — read by connectorBase via tail.ax/ay */
-      const aAim = swing(Math.atan2(dy, dx), Math.atan2(keep.by, keep.bx));
-      const aimLen = Math.max(100, Math.hypot(keep.bx, keep.by));
-      t.ax = Math.cos(aAim) * aimLen;
-      t.ay = Math.sin(aAim) * aimLen;
-      /* The tip must stay CONNECTED to the partner's edge as the curve
-         sweeps: seat it on the partner's outline along the overshot
-         direction (page frame), so the attach point walks around the
-         partner with the curve instead of staying pinned. */
-      const [bpx, bpy] = rotVec(keep.bx, keep.by, from.rot);   // bend, page frame
-      const bendPX = fcx + bpx, bendPY = fcy + bpy;
-      const eLen = Math.hypot(bendPX - pcx, bendPY - pcy);
-      if (eLen > 4) {
-        const aSeat = swing(
-          Math.atan2(fcy - pcy, fcx - pcx),
-          Math.atan2(bendPY - pcy, bendPX - pcx));
-        const ex = Math.cos(aSeat), ey = Math.sin(aSeat);
-        const rEdge = (prx * pry) / (Math.hypot(pry * ex, prx * ey) || 1);
-        const r = Math.max(prx * 0.25, rEdge - seatIn);
-        const tipPX = pcx + ex * r, tipPY = pcy + ey * r;
-        const [ldx, ldy] = rotVec(tipPX - fcx, tipPY - fcy, -from.rot);
-        t.dx = Math.round(ldx); t.dy = Math.round(ldy);
-      }
-    } else {
-      t.bx = Math.round(dx / 2); t.by = Math.round(dy / 2);   // reset to midpoint
-    }
-  }
-  return t;
-}
+/* bandToward — a band-tail aimed at the partner — lives in balloonEdge.ts */
 
 /* Balloons joined into one group — a parent and every balloon attached to it —
    share fill geometry: a gradient spans the WHOLE group instead of restarting

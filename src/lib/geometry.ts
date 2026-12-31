@@ -1,6 +1,7 @@
 /* Balloon shape geometry — original vector paths for every balloon type.
    Path strings are valid SVG `d` data and canvas Path2D input. */
 import { BalloonEl } from "./model";
+import { BAND_HALF, bodyRadius, roundRectPts } from "./balloonEdge";
 
 const fmt = (n: number) => Math.round(n * 100) / 100;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -233,21 +234,6 @@ export interface BalloonGeom {
 
 /* ---- polygon outlines (rects, rounded rects, pills) with optional tails ---- */
 
-function roundRectPts(w: number, h: number, r: number, seg = 5): number[][] {
-  r = Math.min(r, w / 2 - 0.5, h / 2 - 0.5);
-  const pts: number[][] = [];
-  const corner = (cx: number, cy: number, a0: number) => {
-    for (let i = 0; i <= seg; i++) {
-      const a = a0 + (i / seg) * (Math.PI / 2);
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-    }
-  };
-  corner(w - r, r, -Math.PI / 2);      // top-right
-  corner(w - r, h - r, 0);             // bottom-right
-  corner(r, h - r, Math.PI / 2);       // bottom-left
-  corner(r, r, Math.PI);               // top-left
-  return pts;
-}
 
 /* Insert a tail into a closed polygon: find where the ray from the center to
    the tip exits, and splice base points + tail leg(s) into that edge. */
@@ -503,81 +489,24 @@ function jitterRing(
 
 /* ---------------- open connector band (joined balloons) ---------------- */
 
-/* Points where the connector meets the outline, for any balloon shape. */
-function connectorBase(el: BalloonEl): { A: number[]; B: number[]; E: number[] } | null {
-  const w = el.w, h = el.h, cx = w / 2, cy = h / 2;
+/* Where the connector leaves this balloon's outline, for any balloon shape. */
+function connectorBase(el: BalloonEl): { E: number[] } | null {
+  const cx = el.w / 2, cy = el.h / 2;
   const tail = el.tail;
   if (!tail) return null;
   /* a bent band aims its opening at the OVERSHOT direction (tail.ax/ay,
      set by bandToward) so the opening walks around the bubble with the
      curve; plain bend point and straight tip are the fallbacks */
-  const aim = tail.ax != null && tail.ay != null ? [cx + tail.ax, cy + tail.ay]
-    : tail.bx != null && tail.by != null ? [cx + tail.bx, cy + tail.by]
-    : [cx + tail.dx, cy + tail.dy];
-  let pts: number[][] | null = null;
-  switch (el.kind) {
-    case "caption": case "square": pts = [[0, 0], [w, 0], [w, h], [0, h]]; break;
-    case "rounded": pts = roundRectPts(w, h, Math.min(w, h) * 0.18, 6); break;
-    case "extend": pts = roundRectPts(w, h, Math.min(w, h) / 2, 8); break;
-    case "tv": pts = roundRectPts(w, h, Math.min(w, h) * 0.12, 4); break;
-    case "custom": {
-      const p2 = (el.pts || []).map(([nx, ny]) => [nx * w, ny * h]);
-      if (p2.length >= 3) pts = p2;
-      break;
-    }
-    default: pts = null; // ellipse family
-  }
-  if (!pts) {
-    /* exact geometric ray-edge intersection — parametric angles skew off the
-       true direction on non-circular balloons and angle the band */
-    const rx = w / 2, ry = h / 2;
-    const adx = aim[0] - cx, ady = aim[1] - cy;
-    const aL = Math.hypot(adx, ady) || 1;
-    const ux = adx / aL, uy = ady / aL;
-    const rGeom = (rx * ry) / (Math.hypot(ry * ux, rx * uy) || 1);
-    const E = [cx + ux * rGeom, cy + uy * rGeom];
-    return { A: E, B: E, E };
-  }
-  /* polygon: ray exit + arc-length base (same maths as polygonWithTail) */
-  const dx = aim[0] - cx, dy = aim[1] - cy;
-  const dLen = Math.hypot(dx, dy);
-  if (dLen < 4) return null;
-  const D = [dx / dLen, dy / dLen];
-  let bestI = -1, bestS = Infinity, bestU = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const P = pts[i], Q = pts[(i + 1) % pts.length];
-    const ex = Q[0] - P[0], ey = Q[1] - P[1];
-    const den = D[0] * ey - D[1] * ex;
-    if (Math.abs(den) < 1e-9) continue;
-    const u = (D[0] * (cy - P[1]) - D[1] * (cx - P[0])) / den;
-    const s = Math.abs(D[0]) > Math.abs(D[1])
-      ? (P[0] + u * ex - cx) / D[0]
-      : (P[1] + u * ey - cy) / D[1];
-    if (u >= 0 && u <= 1 && s > 0 && s < bestS) { bestS = s; bestI = i; bestU = u; }
-  }
-  if (bestI < 0) return null;
-  const n = pts.length;
-  const cum: number[] = new Array(n);
-  let per = 0;
-  for (let i = 0; i < n; i++) {
-    cum[i] = per;
-    const q = pts[(i + 1) % n];
-    per += Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]);
-  }
-  if (per < 8) return null;
-  const segLen = (i: number) => (i + 1 < n ? cum[i + 1] : per) - cum[i];
-  const exitS = cum[bestI] + bestU * segLen(bestI);
-  const half = Math.min(per * 0.18, Math.max(6, (w + h) * 0.0275));
-  const pointAt = (s: number): number[] => {
-    s = ((s % per) + per) % per;
-    for (let k = 0; k < n; k++) {
-      const end = k + 1 < n ? cum[k + 1] : per;
-      if (s >= cum[k] && s <= end) return lerpPt(pts[k], pts[(k + 1) % n], (s - cum[k]) / (segLen(k) || 1));
-    }
-    return pts[0];
-  };
-  const Epoly = pointAt(exitS);
-  return { A: Epoly, B: Epoly, E: Epoly };
+  const aim = tail.ax != null && tail.ay != null ? [tail.ax, tail.ay]
+    : tail.bx != null && tail.by != null ? [tail.bx, tail.by]
+    : [tail.dx, tail.dy];
+  const aL = Math.hypot(aim[0], aim[1]);
+  if (aL < 4) return null;
+  const ux = aim[0] / aL, uy = aim[1] / aL;
+  /* the body's REAL outline along that ray (a burst's notch, a thought
+     cloud's scallop, a box's side) — not the ellipse around it */
+  const r = bodyRadius(el, ux, uy, BAND_HALF);
+  return { E: [cx + ux * r, cy + uy * r] };
 }
 
 /* Local-coordinate midpoint of the visible connecting band, for placing the
@@ -720,37 +649,23 @@ function connectorBand(el: BalloonEl): { fill: string; edges: string } | null {
   }
   if (!built) return null;
   const { A, B, sideA, sideB } = built;
-  const inset = Math.max(6, el.strokeW * 2);
+  /* reach well inside this balloon: a bent band leaves at an angle, so one
+     of its sides starts short of the outline by up to the band's width */
+  const inset = Math.max(6, el.strokeW * 2) + halfW;
   const inw = (P: number[]) => {
     const vx = cx - P[0], vy = cy - P[1];
     const L = Math.hypot(vx, vy) || 1;
     return [P[0] + (vx / L) * inset, P[1] + (vy / L) * inset];
   };
   const fillPts = [inw(B), B, ...sideB, ...[...sideA].reverse(), A, inw(A)];
-  /* the FILL overlaps into the partner to cover its outline stroke, but the
-     inked SIDE LINES must stop at the partner's outline — otherwise they
-     poke into its interior as little protruding stubs */
-  const pull = Math.max(8, el.strokeW * 2.5) + el.strokeW;
-  const cut = (P: number[], samples: number[][]): number[][] => {
-    const pts = [P, ...samples];
-    let rem = pull;
-    let i = pts.length - 1;
-    while (i > 0 && rem > 0) {
-      const a = pts[i - 1], b = pts[i];
-      const segL = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (segL > rem) {
-        const t = (segL - rem) / segL;
-        pts[i] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        pts.length = i + 1;
-        rem = 0;
-      } else { rem -= segL; pts.length = i; i--; }
-    }
-    return pts.slice(1);
-  };
-  const edgeB = cut(B, sideB), edgeA = cut(A, sideA);
+  /* The inked SIDE LINES run the band's whole length, from inside this
+     balloon to the tip inside the partner. Both renderers CLIP them to the
+     outside of the two bodies, so each line ends exactly on each outline
+     whatever its shape — pulling them back by a fixed length only suited
+     an oval partner. */
   const seg = (P: number[], samples: number[][]) =>
     `M ${fmt(P[0])} ${fmt(P[1])}` + samples.map((p) => ` L ${fmt(p[0])} ${fmt(p[1])}`).join("");
-  return { fill: linePath(fillPts), edges: seg(B, edgeB) + " " + seg(A, edgeA) };
+  return { fill: linePath(fillPts), edges: seg(inw(B), [B, ...sideB]) + " " + seg(inw(A), [A, ...sideA]) };
 }
 
 /* ---------------- main entry ---------------- */
