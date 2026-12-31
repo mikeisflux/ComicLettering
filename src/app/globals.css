@@ -489,6 +489,9 @@ input[type="range"] { width: 110px; }
   outline: none; cursor: default;
 }
 .el .txt[contenteditable="true"] { cursor: text; user-select: text; }
+/* gradient + outline lettering is two stacked copies of the words (see
+   fillLayers): each fills the .txt box and centers exactly as it does */
+.el .txt > .txtLayer { position: absolute; inset: 0; display: block; align-content: center; }
 
 /* selection overlay */
 .overlay { position: absolute; pointer-events: none; z-index: 50; }

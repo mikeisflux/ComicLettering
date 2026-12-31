@@ -4,7 +4,7 @@ import { clamp, makeText } from "@/lib/model";
 import { STORE_LINKS } from "@/lib/storeLinks";
 import { spawnAt } from "./viewSpot";
 import { LETTER_STYLES, applyLetterStyle } from "@/lib/presets";
-import { STAMPS, WORD_STAMPS, letterStyleCss } from "./textHelpers";
+import { STAMPS, StyledWord, WORD_STAMPS, letterTs } from "./textHelpers";
 import { describeScript, parseScript } from "@/lib/scriptParse";
 import { TrayBtn } from "./chrome";
 import { EditorCtx } from "./ctx";
@@ -51,7 +51,7 @@ function stampPopup(ed: EditorCtx, floating: boolean) {
                   setSelId(el.id);
                   setStampOpen(false);
                 }}>
-                  <span style={{ ...letterStyleCss(st, 15), transform: `rotate(${tilt}deg)`, display: "inline-block" }}>{word}</span>
+                  <StyledWord ts={letterTs(st, 15)} style={{ transform: `rotate(${tilt}deg)`, display: "inline-block" }}>{word}</StyledWord>
                 </button>
               );
             })}

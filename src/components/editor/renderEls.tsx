@@ -7,7 +7,7 @@ import {
   El, FILTERS, JoinLink, PanelEl, TAILLESS_KINDS, TextEl, aabbOverlap, applyCrossbarI, fadeMaskCss, fadeOverlayCss, joinGroupRect, joinLinks, panelPathD, resolveBalloon, rotVec, textStretch } from "@/lib/model";
 import { arcTextLayout, balloonGeom, connectorMid, tailExitPt } from "@/lib/geometry";
 import { fillCss } from "@/lib/fills";
-import { displayText, editingCss, measureBlock, measureCharWidths, onLetteringPaste, renderRuns, textCss, textOverflows } from "./textHelpers";
+import { StyledWord, TextLayers, boxCss, displayText, editingCss, measureBlock, measureCharWidths, onLetteringPaste, renderRuns, textCss, textOverflows } from "./textHelpers";
 import { BalloonShape, JoinBandShape, MergeBaseInfo } from "./BalloonShape";
 import { EditorCtx } from "./ctx";
 import { WarpedText } from "./WarpedText";
@@ -434,16 +434,19 @@ export function renderEl(ed: EditorCtx, el: El) {
         <div
           key={editing ? "edit" : "static"}
           className="txt"
-          style={{ ...textCss(el.ts), ...(editing ? editingCss(el.ts) : {}), left: bx0, top: by0, width: bw0, height: bh0 }}
+          style={{ ...(editing ? { ...textCss(el.ts), ...editingCss(el.ts) } : boxCss(el.ts)), left: bx0, top: by0, width: bw0, height: bh0 }}
           contentEditable={editing}
           suppressContentEditableWarning
           spellCheck={editing}
           onBlur={() => editing && !clipboardReadInFlight() && finishEditing()}
           onInput={editing ? (e) => onLetteringInput(ed, el.id, e.currentTarget) : undefined}
           onPaste={editing ? onLetteringPaste : undefined}
-        >{editing || bolt ? null
-          : oval ? <OvalText el={el} />
-          : el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}</div>
+        >{editing || bolt ? null : (
+          <TextLayers ts={el.ts}>
+            {oval ? <OvalText el={el} />
+              : el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}
+          </TextLayers>
+        )}</div>
         {/* a Lightning glow is drawn from the letters' mask — through the
             exporter's own routine, so the screen matches the print */}
         {!editing && bolt && <RasterText ts={el.ts} text={el.text} runs={el.runs} rect={[bx0, by0, bw0, bh0]} warp={0} zoom={zoom} oval={oval} />}
@@ -506,13 +509,12 @@ export function renderEl(ed: EditorCtx, el: El) {
     const widths = measureCharWidths(el.ts, chars);
     const layout = arcTextLayout(widths, el.warp);
     const cx0 = el.w / 2, cy0 = el.h / 2;
-    const gcss = textCss(el.ts);
     return (
       <div {...common} className="el text" style={style}>
         <div className="txt warp" style={{ position: "absolute", left: 0, top: 0, width: el.w, ...stretchCss(el) }}>
           {chars.map((ch, i) => ch === " " ? null : (
-            <span key={i} style={{
-              ...gcss, position: "absolute",
+            <StyledWord key={i} ts={el.ts} style={{
+              position: "absolute", display: "block",
               left: cx0 + layout[i].x, top: cy0 + layout[i].y,
               transform: `translate(-50%, -50%) rotate(${layout[i].rot}rad)`,
               whiteSpace: "pre", lineHeight: 1,
@@ -520,7 +522,7 @@ export function renderEl(ed: EditorCtx, el: El) {
                  letter-spacing on the span shifted every glyph by tracking/2
                  relative to the export */
               letterSpacing: "normal",
-            }}>{ch}</span>
+            }}>{ch}</StyledWord>
           ))}
         </div>
       </div>
@@ -531,14 +533,14 @@ export function renderEl(ed: EditorCtx, el: El) {
       <div
         key={editing ? "edit" : "static"}
         className="txt"
-        style={{ ...textCss(el.ts), ...(editing ? editingCss(el.ts) : {}), left: 0, top: 0, width: el.w, ...stretchCss(el) }}
+        style={{ ...(editing ? { ...textCss(el.ts), ...editingCss(el.ts) } : boxCss(el.ts)), left: 0, top: 0, width: el.w, ...stretchCss(el) }}
         contentEditable={editing}
         suppressContentEditableWarning
         spellCheck={editing}
         onBlur={() => editing && !clipboardReadInFlight() && finishEditing()}
         onInput={editing ? (e) => onLetteringInput(ed, el.id, e.currentTarget) : undefined}
         onPaste={editing ? onLetteringPaste : undefined}
-      >{editing ? null : el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}</div>
+      >{editing ? null : <TextLayers ts={el.ts}>{el.runs ? renderRuns(el.runs, el.ts) : displayText(el.text, el.ts, false)}</TextLayers>}</div>
     </div>
   );
 }

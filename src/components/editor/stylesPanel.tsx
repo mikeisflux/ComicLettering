@@ -6,7 +6,7 @@ import { BalloonEl, FONTS, TextEl, TAILLESS_KINDS } from "@/lib/model";
 import { LETTER_STYLES, LetterStyle, applyLetterStyle } from "@/lib/presets";
 import { BALLOON_STYLES, BOX_STYLES, ShapeStyle, applyShapeStyle, shapeCss } from "@/lib/balloonStyles";
 import { EditorCtx } from "./ctx";
-import { letterStyleCss } from "./textHelpers";
+import { StyledWord, letterTs } from "./textHelpers";
 import { deleteSavedStyle } from "./ops";
 
 export type StyleTab = "letter" | "balloon" | "box";
@@ -38,7 +38,9 @@ function ShapeSwatch({ s, on, box, mine, onPick, onRemove }: {
         style={{ background: shapeCss(s), borderColor: s.stroke, borderWidth: Math.max(1, Math.round(s.strokeW / 1.6)) }}>
         {/* a saved style carries its bubble's whole lettering look (glow,
             brush, outline…) — preview it live; colorways show the ink */}
-        <i style={s.letter ? { ...letterStyleCss(s.letter, 13), display: "inline-block" } : { color: s.ink ?? "#000000", fontFamily: s.font ? FONTS[s.font]?.css : undefined }}>ABC</i>
+        {s.letter
+          ? <i style={{ display: "inline-block" }}><StyledWord ts={letterTs(s.letter, 13)}>ABC</StyledWord></i>
+          : <i style={{ color: s.ink ?? "#000000", fontFamily: s.font ? FONTS[s.font]?.css : undefined }}>ABC</i>}
       </span>
     </button>
   );
@@ -100,7 +102,7 @@ export function StylesPanel({ ed }: { ed: EditorCtx }) {
                 <span className="styleDel" role="button" aria-label={`Remove saved style ${s.name}`}
                   onClick={(e) => { e.stopPropagation(); if (window.confirm(`Remove the saved style “${s.name}”?`)) deleteSavedStyle(ed, "letters", s.name); }}>✕</span>
               )}
-              <span style={letterStyleCss(s, 21)}>ABC</span>
+              <StyledWord ts={letterTs(s, 21)}>ABC</StyledWord>
             </button>
           ))
           : shapes.map((s) => (

@@ -71,6 +71,61 @@ export function textCss(ts: TextStyle): CSSProperties {
   return st;
 }
 
+/* A gradient fill WITH an outline cannot be one element. CSS paints a
+   gradient text fill as the element's BACKGROUND (background-clip: text),
+   and the text stroke — centered on the letter's edge — is painted over
+   it: the inner half of the outline eats into the letters, which come out
+   thinner and darker than the export (canvas: stroke first, gradient on
+   top, so only the outer half of the outline shows). Solid fills are fine
+   — `paint-order: stroke fill` puts the fill on top — but paint-order
+   cannot lift a background.
+
+   So this one case is two stacked copies of the same words: the outline
+   underneath, the gradient over it. The wrapper keeps the font, the brush
+   mask and the shadow/glow filter, which belong to the pair as a whole. */
+export function fillLayers(ts: TextStyle): { wrap: CSSProperties; under: CSSProperties; over: CSSProperties } | null {
+  if (!ts.fillB || !(ts.outlineW > 0)) return null;
+  const { backgroundImage, WebkitBackgroundClip, backgroundClip, color, WebkitTextStroke, paintOrder, ...wrap } =
+    textCss(ts) as CSSProperties & Record<string, string | number>;
+  void color; void paintOrder;
+  return {
+    wrap: wrap as CSSProperties,
+    under: { color: "transparent", WebkitTextStroke, pointerEvents: "none", userSelect: "none" } as CSSProperties,
+    over: { backgroundImage, WebkitBackgroundClip, backgroundClip, color: "transparent" } as CSSProperties,
+  };
+}
+
+/** the CSS for a lettering BOX whose words go through <TextLayers> */
+export const boxCss = (ts: TextStyle): CSSProperties => fillLayers(ts)?.wrap ?? textCss(ts);
+
+/** the words of a lettering box (a `.txt` of known size): as they are, or
+    as the outline + gradient pair. Both layers fill the box and lay the
+    words out identically (.txtLayer). */
+export function TextLayers({ ts, children }: { ts: TextStyle; children: ReactNode }) {
+  const L = fillLayers(ts);
+  if (!L) return <>{children}</>;
+  return (
+    <>
+      <div className="txtLayer" aria-hidden style={L.under}>{children}</div>
+      <div className="txtLayer" style={L.over}>{children}</div>
+    </>
+  );
+}
+
+/** a word or a single letter in a lettering style, sized to itself:
+    arc-warped letters, style swatches, the stamp picker */
+export function StyledWord({ ts, style, children }: { ts: TextStyle; style?: CSSProperties; children: ReactNode }) {
+  const L = fillLayers(ts);
+  if (!L) return <span style={{ ...textCss(ts), ...style }}>{children}</span>;
+  return (
+    <span style={{ ...L.wrap, position: "relative", display: "inline-block", ...style }}>
+      <span aria-hidden style={{ ...L.under, position: "absolute", left: 0, top: 0, whiteSpace: "pre" }}>{children}</span>
+      {/* positioned, or the positioned outline layer would paint over it */}
+      <span style={{ ...L.over, display: "block", position: "relative" }}>{children}</span>
+    </span>
+  );
+}
+
 /* while the words are being typed the caret must stay visible: a gradient
    fill paints the text transparent (and the caret is currentColor), a
    brush mask eats the caret along with the letters' gaps, and a drop
@@ -440,16 +495,18 @@ export function textOverflows(ts: TextStyle, text: string, w: number, h: number)
   return out;
 }
 
-export function letterStyleCss(s: LetterStyle, size: number): CSSProperties {
-  return textCss({
+/** a saved lettering style as the text style of a swatch at `size` */
+export function letterTs(s: LetterStyle, size: number): TextStyle {
+  return {
     font: s.font, size, bold: !!s.bold, italic: !!s.italic, caps: !s.lower, align: "center",
     fillA: s.fillA, fillB: s.fillB, outlineC: s.outlineC,
     outlineW: Math.max(s.outlineF > 0 ? 1 : 0, Math.round(size * s.outlineF)),
     shadow: s.shadow, shadowC: s.shadowC ?? "#00000066",
     /* saved styles carry the glow and brush too — show them in the swatch */
     glow: s.glow, glowW: s.glowW, brush: s.brush,
-  });
+  };
 }
+export const letterStyleCss = (s: LetterStyle, size: number): CSSProperties => textCss(letterTs(s, size));
 
 export interface ProjectMeta {
   id: string; name: string; updatedAt: string; thumbnail: string | null;
