@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { verifyCaptcha } from "@/lib/captcha";
 import { blockIP, clientIp, isBlocked, noteSuspicious } from "@/lib/botblock";
+import { crossSite, readJson } from "@/lib/requestGuard";
 
 const S = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 const MAX_SHOT = 2_000_000;   // ~1.5 MB of PNG as a data URL
@@ -18,7 +19,9 @@ export async function POST(req: Request) {
     const ip = clientIp(req);
     const ua = req.headers.get("user-agent");
     if (await isBlocked(ip)) return NextResponse.json({ ok: true });
-    const body = await req.json();
+    if (crossSite(req)) return NextResponse.json({ error: "Send this from the LetterMyComic site." }, { status: 403 });
+    /* a screenshot rides along as a data URL (MAX_SHOT) — cap the whole body */
+    const body = await readJson<Record<string, any>>(req, MAX_SHOT + 400_000); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (body.website) {
       await blockIP(ip || "", "Honeypot triggered on bug report", { userAgent: ua, path: "/api/bugs" });
       return NextResponse.json({ ok: true });

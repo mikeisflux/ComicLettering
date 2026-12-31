@@ -40,6 +40,20 @@ model User {
   comments     PageComment[]  @relation("commentAuthor")
 }
 
+// One-time pass orders (3-month, 6-month, lifetime). A row is written when
+// the server CREATES the PayPal order and stamped when it is applied, so an
+// order unlocks an account exactly once — the capture endpoint used to be
+// replayable with the same order id.
+model PassOrder {
+  id         String    @id // PayPal order id
+  userId     String
+  tier       String
+  createdAt  DateTime  @default(now())
+  capturedAt DateTime?
+
+  @@index([userId])
+}
+
 // Per-account custom assets: imported fonts and stamps.
 model UserAsset {
   id        String   @id @default(cuid())

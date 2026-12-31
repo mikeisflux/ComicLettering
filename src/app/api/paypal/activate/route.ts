@@ -29,7 +29,18 @@ export async function POST(req: Request) {
         { error: "This subscription is already linked to another account." },
         { status: 409 });
     }
+    /* it must be one of OUR two plans at its own price, bought for THIS
+       account: the id alone proved only that some active subscription
+       exists on the merchant account — any plan (or a price overridden in
+       the browser) unlocked the studio and was labeled "yearly" */
     const monthly = await getSetting("PAYPAL_PLAN_MONTHLY");
+    const yearly = await getSetting("PAYPAL_PLAN_YEARLY");
+    if (!sub.plan_id || (sub.plan_id !== monthly && sub.plan_id !== yearly) || sub.plan_overridden) {
+      return NextResponse.json({ error: "That subscription is not a LetterMyComic plan." }, { status: 400 });
+    }
+    if (sub.custom_id && sub.custom_id !== user.id) {
+      return NextResponse.json({ error: "That subscription belongs to a different account." }, { status: 403 });
+    }
     const plan = sub.plan_id === monthly ? "monthly" : "yearly";
     await prisma.user.update({
       where: { id: user.id },

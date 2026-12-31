@@ -71,6 +71,10 @@ async function notifyFirewall(ip: string) {
 }
 
 export interface BlockMeta {
+  /* never exempt a "crawler" User-Agent: for the sign-in, sign-up and
+     reset endpoints, which no crawler posts to. The exemption let anyone
+     send `User-Agent: Googlebot` and guess passwords without limit. */
+  strict?: boolean;
   userAgent?: string | null;
   path?: string | null;
   actionId?: string | null;
@@ -84,7 +88,7 @@ export async function blockIP(
   if (!ip || isPrivate(ip)) return;
   const v4 = isValidIPv4(ip);
   if (!v4 && !isValidIPv6(ip)) return;
-  if (isGoodBot(meta.userAgent)) return; // never block Google/Bing/Yahoo/FB/X crawlers
+  if (!meta.strict && isGoodBot(meta.userAgent)) return; // never block Google/Bing/Yahoo/FB/X crawlers
   const expiresAt = new Date(Date.now() + hours * 3600_000);
   try {
     await prisma.blockedIP.upsert({
@@ -129,7 +133,7 @@ export async function noteSuspicious(
   threshold = 8, windowMin = 10
 ): Promise<boolean> {
   if (!ip) return false;
-  if (isGoodBot(meta.userAgent)) return false; // don't track or escalate good crawlers
+  if (!meta.strict && isGoodBot(meta.userAgent)) return false; // don't track or escalate good crawlers
   try {
     await prisma.suspiciousActivity.create({
       data: {

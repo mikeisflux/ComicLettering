@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { newResetToken } from "@/lib/auth";
 import { sendMail } from "@/lib/sendgrid";
 import { siteUrl } from "@/lib/settings";
-import { clientIp, noteSuspicious } from "@/lib/botblock";
+import { clientIp, isBlocked, noteSuspicious } from "@/lib/botblock";
+import { crossSite, readJson } from "@/lib/requestGuard";
 
 /* Request a password reset. Always returns a generic success so the form
    never reveals whether an email is registered. */
@@ -11,10 +12,16 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   const ua = req.headers.get("user-agent");
   try {
-    const { email } = await req.json();
+    /* a blocked address, a request from another site, or the request that
+       trips the throttle gets the same generic answer and sends nothing —
+       the throttle used to be recorded and then ignored */
+    if (crossSite(req) || (await isBlocked(ip))) return NextResponse.json({ ok: true });
+    const { email } = await readJson<{ email?: string }>(req, 16_000);
     const em = String(email || "").trim().toLowerCase();
     // light abuse throttle — many requests from one IP escalate to a block
-    await noteSuspicious(ip, "password reset request", { userAgent: ua, path: "/api/auth/forgot" }, 20, 10);
+    if (await noteSuspicious(ip, "password reset request", { userAgent: ua, path: "/api/auth/forgot", strict: true }, 20, 10)) {
+      return NextResponse.json({ ok: true });
+    }
 
     if (/^\S+@\S+\.\S+$/.test(em)) {
       const user = await prisma.user.findUnique({ where: { email: em } });

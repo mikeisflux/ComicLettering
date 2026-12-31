@@ -10,7 +10,9 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   /* only a same-origin path may be a return target: "https://evil.example"
      or "javascript:…" in ?next= must never be followed after sign-in */
   const rawNext = params.get("next");
-  const next = rawNext && /^\/(?!\/)/.test(rawNext) ? rawNext : null;
+  /* "/\evil.example" and "/<tab>/evil.example" pass a plain "starts with
+     one slash" test, and browsers resolve both as "//evil.example" */
+  const next = rawNext && /^\/(?![/\\])/.test(rawNext) && !/[\\\u0000-\u001f]/.test(rawNext) ? rawNext : null;
   const isDemo = params.get("demo") === "1";
   const getCaptcha = useCaptcha();
   const suffix = `${next ? `?next=${encodeURIComponent(next)}` : ""}${isDemo ? `${next ? "&" : "?"}demo=1` : ""}`;

@@ -27,5 +27,8 @@ export async function POST(req: Request) {
   }
   const order = await createPassOrder(String(tier) as Parameters<typeof createPassOrder>[0], user.id);
   if ("error" in order) return NextResponse.json({ error: order.error }, { status: 502 });
+  /* the record the capture step checks: this order, for this account and
+     this pass — and, once stamped, already used */
+  await prisma.passOrder.create({ data: { id: order.id, userId: user.id, tier: String(tier) } });
   return NextResponse.json({ id: order.id });
 }

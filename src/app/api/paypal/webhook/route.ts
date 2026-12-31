@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyWebhook } from "@/lib/paypal";
+import { readText } from "@/lib/requestGuard";
 
 /* PayPal webhook: keeps subscription status in sync (cancellations,
    suspensions, payment failures). Configure the webhook in the PayPal
    dashboard pointing at /api/paypal/webhook and store its ID in
    Admin → Settings for signature verification. */
 export async function POST(req: Request) {
-  const raw = await req.text();
+  let raw: string;
+  try { raw = await readText(req, 1_000_000); } catch { return NextResponse.json({ error: "body too large" }, { status: 413 }); }
   const verified = await verifyWebhook(req.headers, raw);
   if (!verified) return NextResponse.json({ error: "signature verification failed" }, { status: 400 });
   try {
@@ -39,7 +41,21 @@ export async function POST(req: Request) {
         /* a cancellation keeps access to the end of the paid period; a
            (re)activation clears any stale pass/period date */
         const nb = Date.parse(event.resource?.billing_info?.next_billing_time || "");
-        const until = status === "cancelled" && Number.isFinite(nb) && nb > Date.now() ? { subUntil: new Date(nb) }
+        let paidThrough = Number.isFinite(nb) && nb > Date.now() ? nb : NaN;
+        if (status === "cancelled" && !Number.isFinite(paidThrough)) {
+          /* PayPal drops next_billing_time once a subscription is cancelled
+             — a cancellation made on PayPal's side arrived with no date and
+             cut the subscriber off on the spot. Work the paid-through date
+             out from the last payment and the plan's period. */
+          const lp = Date.parse(event.resource?.billing_info?.last_payment?.time || "");
+          const u = await prisma.user.findFirst({ where: { subId }, select: { subPlan: true } });
+          if (Number.isFinite(lp) && u) {
+            const end = new Date(lp);
+            if (u.subPlan === "monthly") end.setMonth(end.getMonth() + 1); else end.setFullYear(end.getFullYear() + 1);
+            if (end.getTime() > Date.now()) paidThrough = end.getTime();
+          }
+        }
+        const until = status === "cancelled" && Number.isFinite(paidThrough) ? { subUntil: new Date(paidThrough) }
           : status === "active" ? { subUntil: null } : {};
         await prisma.user.updateMany({
           where: { subId, ...timeGuard },
@@ -48,7 +64,9 @@ export async function POST(req: Request) {
         /* activation for an account whose /activate call failed after
            approval: the subscription was created with the user id as
            custom_id, so link it here rather than billing a ghost */
-        if (status === "active" && typeof event.resource?.custom_id === "string") {
+        if (status === "active" && typeof event.resource?.custom_id === "string"
+          /* one subscription, one account — as in /activate */
+          && !(await prisma.user.findFirst({ where: { subId }, select: { id: true } }))) {
           await prisma.user.updateMany({
             where: { id: event.resource.custom_id, subId: null },
             data: { subId, subStatus: "active", subUpdatedAt: eventTime, subUntil: null },

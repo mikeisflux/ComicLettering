@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyCaptcha } from "@/lib/captcha";
 import { blockIP, clientIp, isBlocked, noteSuspicious } from "@/lib/botblock";
+import { crossSite, readJson } from "@/lib/requestGuard";
 
 /* Public contact form — lands in the internal admin inbox. */
 export async function POST(req: Request) {
@@ -9,7 +10,10 @@ export async function POST(req: Request) {
     const ip = clientIp(req);
     const ua = req.headers.get("user-agent");
     if (await isBlocked(ip)) return NextResponse.json({ ok: true }); // already firewalled
-    const { name, email, subject, message, website, captcha } = await req.json();
+    /* another site's page posting here: refuse it, and count nothing —
+       a filled honeypot from there would firewall the VISITOR's address */
+    if (crossSite(req)) return NextResponse.json({ error: "Send this from the LetterMyComic site." }, { status: 403 });
+    const { name, email, subject, message, website, captcha } = await readJson<Record<string, string | undefined>>(req, 64_000);
     if (website) {
       // honeypot filled = definitely a bot → drop it at the firewall
       await blockIP(ip || "", "Honeypot triggered on contact form", { userAgent: ua, path: "/api/contact" });

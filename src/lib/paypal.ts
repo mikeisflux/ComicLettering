@@ -50,6 +50,7 @@ async function pp(path: string, init: RequestInit = {}): Promise<Response> {
 
 export async function getSubscription(id: string): Promise<{
   status: string; plan_id: string;
+  custom_id?: string; plan_overridden?: boolean;
   subscriber?: { email_address?: string };
   billing_info?: { next_billing_time?: string };
   status_update_time?: string;
@@ -184,11 +185,20 @@ export async function createPassOrder(tier: keyof typeof PASSES, userId: string)
 }
 
 export async function capturePassOrder(orderId: string): Promise<
-  { ok: true; tier: string; userId: string | null; amount: string } | { ok: false; error: string }
+  {
+    ok: true; tier: string; userId: string | null; amount: string;
+    /* what was actually paid, for the caller to check against the pass */
+    currency: string; captureStatus: string;
+    /* true when THIS call captured the order; false when it had already
+       been captured and was only read back */
+    fresh: boolean;
+  } | { ok: false; error: string }
 > {
   const path = `/v2/checkout/orders/${encodeURIComponent(orderId)}`;
   let res = await pp(`${path}/capture`, { method: "POST" });
+  let fresh = true;
   if (!res.ok) {
+    fresh = false;
     /* the money was taken on an earlier attempt whose response was lost
        (or whose database write failed): the order is captured at PayPal,
        so read it back and unlock instead of returning 402 forever */
@@ -202,5 +212,8 @@ export async function capturePassOrder(orderId: string): Promise<
   const unit = (data.purchase_units || [])[0] || {};
   const cap = ((unit.payments || {}).captures || [])[0] || {};
   const [tier, userId] = String(unit.custom_id || cap.custom_id || "").split(":");
-  return { ok: true, tier, userId: userId || null, amount: String(cap.amount?.value ?? "") };
+  return {
+    ok: true, tier, userId: userId || null, amount: String(cap.amount?.value ?? ""),
+    currency: String(cap.amount?.currency_code ?? ""), captureStatus: String(cap.status ?? ""), fresh,
+  };
 }

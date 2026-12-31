@@ -30,7 +30,10 @@ export async function GET() {
       plan = sub.plan_id && monthlyPlan && sub.plan_id === monthlyPlan ? "monthly" : "yearly";
       status = STATUS_MAP[sub.status] ?? status;
       nextBilling = sub.billing_info?.next_billing_time ?? null;
-      if (user.subStatus === "cancelled" && status === "active") {
+      /* …nor a SUSPENSION (a failed payment, or one set by an admin):
+         loading this page used to switch the account back on. A real
+         recovery arrives as a webhook (ACTIVATED / RE-ACTIVATED). */
+      if ((user.subStatus === "cancelled" || user.subStatus === "suspended") && status === "active") {
         /* PayPal cancellations propagate with a delay: a stale ACTIVE read
            must never overwrite a locally-stored cancellation (which the
            webhook may have just written) — trust our own record. */

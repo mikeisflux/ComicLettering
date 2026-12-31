@@ -3,16 +3,18 @@ import { prisma } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import { verifyCaptcha } from "@/lib/captcha";
 import { clientIp, isBlocked, noteSuspicious } from "@/lib/botblock";
+import { crossSite, readJson } from "@/lib/requestGuard";
 
 export async function POST(req: Request) {
   try {
     const ip = clientIp(req);
     const ua = req.headers.get("user-agent");
     if (await isBlocked(ip)) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
-    const { email, name, password, captcha } = await req.json();
+    if (crossSite(req)) return NextResponse.json({ error: "Sign up from the LetterMyComic site." }, { status: 403 });
+    const { email, name, password, captcha } = await readJson<{ email?: string; name?: string; password?: string; captcha?: string }>(req, 16_000);
     const cap = await verifyCaptcha(captcha, "signup");
     if (!cap.ok) {
-      await noteSuspicious(ip, "Failed captcha on sign-up", { userAgent: ua, path: "/api/auth/register" });
+      await noteSuspicious(ip, "Failed captcha on sign-up", { userAgent: ua, path: "/api/auth/register", strict: true });
       return NextResponse.json({ error: cap.reason }, { status: 400 });
     }
     if (!email || !password || String(password).length < 8) {
