@@ -1288,7 +1288,17 @@ export async function onDrop(ed: EditorCtx, e: React.DragEvent) {
     setStatus(`${rejected === all.length ? "That file type isn't" : `${rejected} of those files aren't`} supported — use ${ART_FORMATS_LABEL}.`);
   }
   if (!files.length) return;
-  const pt = pagePoint(e);
+  let pt = pagePoint(e);
+  /* Two-Page views: the page UNDER the drop takes the file. The drop was
+     always handled in the current page's coordinates, so a file dropped
+     on the facing page landed on the current one, past its edge and
+     clipped away, and a panel on the facing page was never filled. */
+  const tgt = ed.resolveSpreadTarget(pt.x);
+  if (tgt.idx !== ed.pageIndexRef.current) {
+    (ed.pageIndexRef as { current: number }).current = tgt.idx;
+    ed.setPageIndex(tgt.idx);
+    pt = { x: pt.x + tgt.shift, y: pt.y };
+  }
   let off = 0;
   for (const f of files) {
     const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);

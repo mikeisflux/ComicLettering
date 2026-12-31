@@ -1252,7 +1252,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
     customFontIdsRef, fileImageRef, filePanelImageRef, fileOpenRef, fileArtPagesRef, fileLetteringRef,
     fileFontRef, fileStampRef,
     force, commit, autosave, undo, redo, setStatus, select, setSelId,
-    setEditingId, finishEditing, mutateSel, startDrag, pagePoint, fitZoom, startTuck, startInstaction, startTrimUp, tracePurpose, revertLive,
+    setEditingId, finishEditing, mutateSel, startDrag, pagePoint, fitZoom, startTuck, startInstaction, startTrimUp, tracePurpose, revertLive, resolveSpreadTarget,
     selectAllOnPage, installApp, appInstalled, showInstallHelp, setShowInstallHelp,
     showAssocHelp, setShowAssocHelp, showShortcuts, setShowShortcuts, showBugReport, setShowBugReport, winHide, toggleWindow, showTab, setAskAddPage,
     thumbOf, exportCancelRef, ensureCustomFont, areaRef, pageDivRef, loadPageArt,

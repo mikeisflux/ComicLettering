@@ -170,6 +170,9 @@ export interface EditorCtx {
   startTuck: (tool?: "lasso" | "pen") => void;
   /* discard live, uncommitted changes (back to the current history entry) */
   revertLive: () => void;
+  /* spread canvas: the page a current-page-local x falls on, and the x
+     shift into that page's own coordinates */
+  resolveSpreadTarget: (cx: number) => { idx: number; shift: number };
   /* Instaction: arm the same trace tool to draw action lines around an object */
   startInstaction: () => void;
   /* Trim Up: lasso strokes of the selected Instaction burst to remove them */

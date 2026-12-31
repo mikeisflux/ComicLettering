@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./fonts.css";
 import "./globals.css";
+import "./globals-studio.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://lettermycomic.com"),
