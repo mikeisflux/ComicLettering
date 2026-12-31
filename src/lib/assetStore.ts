@@ -86,8 +86,51 @@ export async function putArt(id: string, blob: Blob): Promise<boolean> {
   });
 }
 
-export function getArt(id: string): Promise<Blob | null> {
+/* ---- whose picture is it? ----------------------------------------------
+   Page scans never leave the computer they were imported on, and their ids
+   used to be plain per-browser counters (a1, a2, …). A library book opened
+   on a SECOND computer therefore asked this store for "a3" and was handed
+   whatever a3 is here: a page of some other book, shown as if it belonged.
+
+   Each library save now carries a record of the pictures that stay local —
+   their byte sizes, and which computer vouched for them. On any other
+   computer a picture stored under the same id is used only when its size
+   matches; otherwise the frame is blank, which is the truth ("not on this
+   computer"). The record of the OPEN book is kept here, across reloads. */
+export interface ArtRecord { sizes: Record<string, number> | null; device: string | null; enforce: boolean }
+const RECORD_KEY = "lmc.artRecord";
+let record: ArtRecord = (() => {
+  try {
+    const r = JSON.parse(localStorage.getItem(RECORD_KEY) || "null");
+    if (r && typeof r === "object") return { sizes: r.sizes ?? null, device: r.device ?? null, enforce: !!r.enforce };
+  } catch { /* no storage */ }
+  return { sizes: null, device: null, enforce: false };
+})();
+export const artRecord = () => record;
+export function setArtRecord(r: ArtRecord | null) {
+  record = r ?? { sizes: null, device: null, enforce: false };
+  try { if (r) localStorage.setItem(RECORD_KEY, JSON.stringify(record)); else localStorage.removeItem(RECORD_KEY); } catch { /* no storage */ }
+}
+/** this browser's own random id — which computer a book's local art is on */
+export function deviceId(): string {
+  try {
+    let d = localStorage.getItem("lmc.device");
+    if (!d) { d = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem("lmc.device", d); }
+    return d;
+  } catch { return "d0"; }
+}
+
+/** what the store holds under an id, whoever it belongs to */
+export function getArtRaw(id: string): Promise<Blob | null> {
   return wrap<Blob | null>((s) => s.get(id) as IDBRequest<Blob | null>, null);
+}
+/** the OPEN book's picture under an id — null when the store holds a
+    different picture there (see above) */
+export function getArt(id: string): Promise<Blob | null> {
+  return getArtRaw(id).then((b) => {
+    const want = record.enforce ? record.sizes?.[id] : undefined;
+    return b && want !== undefined && b.size !== want ? null : b;
+  });
 }
 
 export function listArtIds(): Promise<string[]> {

@@ -4,7 +4,7 @@
 import { demoLock } from "@/lib/storeMode";
 import {
   Assets, BalloonEl, Doc, TextEl, normalizeDoc, reseedIds, starterDoc } from "@/lib/model";
-import { artSize, fmtBytes, getArt, holdArt, noteArtId, putArt, releaseAllArt } from "@/lib/assetStore";
+import { artRecord, artSize, deviceId, fmtBytes, getArt, getArtRaw, holdArt, noteArtId, putArt, releaseAllArt, setArtRecord } from "@/lib/assetStore";
 import { ZipWriter, isZip, readZipDirectory, zipEntryBlob, zipEntryText } from "@/lib/zipFile";
 import { ensureDocFonts } from "./useFontsStamps";
 import {
@@ -107,9 +107,11 @@ export async function portableAssets(
      from those alone replaced the server copy with a subset — stamps and
      Tuck Back cutouts on every other page came back blank elsewhere. */
   doc?: Doc | null,
-): Promise<{ assets: Assets; local: number }> {
+): Promise<{ assets: Assets; local: number; sizes: Record<string, number>; missing: number }> {
   const out: Assets = {};
-  let local = 0, used = 0;
+  let local = 0, used = 0, missing = 0;
+  /* the pictures that stay on this computer, by size (see ArtRecord) */
+  const sizes: Record<string, number> = {};
   if (doc) {
     const seen = new Set<string>(Object.keys(assets));
     for (const pg of doc.pages) {
@@ -119,9 +121,9 @@ export async function portableAssets(
         seen.add(id);
         try {
           const b = await getArt(id);
-          if (!b) continue;                                  // not on this computer
+          if (!b) { missing++; continue; }                   // not on this computer
           if (b.size <= inlineUnder && used + b.size <= budget) { out[id] = await blobToDataUrl(b); used += b.size; }
-          else local++;
+          else { local++; sizes[id] = b.size; }
         } catch { /* unreadable — it stays local */ }
       }
     }
@@ -144,8 +146,40 @@ export async function portableAssets(
       } catch { /* unreadable — treat as local */ }
     }
     local++;
+    if (size !== undefined) sizes[id] = size;
   }
-  return { assets: out, local };
+  return { assets: out, local, sizes, missing };
+}
+
+/* A library book is opened: take on its record of local pictures.
+   Saved from THIS computer (or never recorded): the local store is
+   trusted as it always was. Saved from another: a local picture is used
+   only when it matches the record — and when pictures stored here under
+   the same names are different, the person is asked ONCE which it is,
+   because either computer may be the one that really holds the book's art
+   (a book last saved before records existed can have been recorded by the
+   wrong one). */
+async function adoptArtRecord(pid: string, name: string, data: { artSizes?: Record<string, number>; artDevice?: string }): Promise<number> {
+  const sizes = data.artSizes && typeof data.artSizes === "object" ? data.artSizes : null;
+  const device = typeof data.artDevice === "string" ? data.artDevice : null;
+  if (!sizes || device === deviceId()) { setArtRecord(sizes ? { sizes, device, enforce: false } : null); return 0; }
+  let differ = 0, absent = 0;
+  for (const id of Object.keys(sizes)) {
+    try { const b = await getArtRaw(id); if (!b) absent++; else if (b.size !== sizes[id]) differ++; } catch { /* no store */ }
+  }
+  const key = `lmc.artHere.${pid}`;
+  let answered: string | null = null;
+  try { answered = localStorage.getItem(key); } catch { /* no storage */ }
+  if (differ && answered !== "no") {
+    const mine = window.confirm(
+      `“${name}” was last saved from another computer, and ${differ} of its page images ${differ > 1 ? "are" : "is"} stored on this computer as different pictures.\n\n` +
+      "OK — they belong to this book: show this computer's pictures.\n" +
+      "Cancel — they belong to a different book: leave those frames blank here.");
+    if (mine) { setArtRecord(null); return absent; }   // this computer vouches at its next save
+    try { localStorage.setItem(key, "no"); } catch { /* no storage */ }
+  }
+  setArtRecord({ sizes, device, enforce: true });
+  return absent + differ;                          // how many of its pictures are not here
 }
 
 
@@ -206,9 +240,16 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
     /* the rail's renderer: it fetches page 1's art from the store, so the
        library card is not blank when page 1 was never visited this session */
     try { thumbnail = await ed.thumbOf(0); } catch { try { thumbnail = await docThumbnail(d, assetsRef.current); } catch { /* optional */ } }
-    const { assets: portable, local } = await portableAssets(assetsRef.current, undefined, undefined, d);
+    const { assets: portable, local, sizes, missing } = await portableAssets(assetsRef.current, undefined, undefined, d);
     const baseUpdatedAt = target && openedAt?.id === target.id ? openedAt.at : undefined;
-    const payload = { name, data: { doc: d, assets: portable }, thumbnail, baseUpdatedAt };
+    /* the record of local pictures: THIS computer vouches for them when it
+       already did, or when nobody has and every picture of the book is
+       here; otherwise the other computer's record is carried forward
+       untouched (see ArtRecord in assetStore) */
+    const rec = artRecord(), me = deviceId();
+    const vouch = rec.sizes ? rec.device === me : missing === 0;
+    const art = vouch ? { artSizes: sizes, artDevice: me } : rec.sizes ? { artSizes: rec.sizes, artDevice: rec.device } : {};
+    const payload = { name, data: { doc: d, assets: portable, ...art }, thumbnail, baseUpdatedAt };
     const res = target
       ? await fetch(`/api/projects/${target.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
       : await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -222,9 +263,10 @@ export async function saveProject(ed: EditorCtx, saveAs: boolean) {
       return;
     }
     if (typeof meta.updatedAt === "string") setOpenedAt({ id: meta.id, at: meta.updatedAt });
+    if (vouch) setArtRecord({ sizes, device: me, enforce: false });
     setCurrent({ id: meta.id, name: meta.name });
     setStatus(local
-      ? `Saved “${meta.name}” to the library. ${local} page image${local > 1 ? "s stay" : " stays"} on this computer — they are too large to upload.`
+      ? `Saved “${meta.name}” to the library. ${local} page image${local > 1 ? "s stay" : " stays"} on this computer — ${local > 1 ? "they are" : "it is"} too large to upload.`
       : `Saved “${meta.name}” to the library.`);
     refreshProjects(ed);
   } catch (err) {
@@ -243,6 +285,7 @@ export function newDocument(ed: EditorCtx) {
   const { docRef, assetsRef, histRef, hIndexRef, setCurrent, setSelId, setEditingId, setPageIndex, setThumbs, autosave, force, fitZoom } = ed;
   if (!window.confirm("Start a new document?")) return;
   docEpoch++;
+  setArtRecord(null);        // a different document: no library record of local art
   setOpenedAt(null);
   if (ed.editingIdRef.current) ed.finishEditing();
   docRef.current = starterDoc();
@@ -270,12 +313,14 @@ export async function loadProject(ed: EditorCtx, id: string) {
     const payload = p.data;
     if (!payload?.doc?.pages) throw new Error("bad project data");
     docEpoch++;
+    setArtRecord(null);        // a different document: no library record of local art
     docRef.current = normalizeDoc(payload.doc);
     /* release this tab's object URLs only. The local art store is shared
        by EVERY book on this computer — page scans never leave it (they are
        too big to upload), so clearing it here deleted the other books'
        artwork the moment you opened a second one. */
     releaseAllArt();
+    const away = await adoptArtRecord(p.id, p.name, payload);
     assetsRef.current = payload.assets || {};
     reseedIds(docRef.current!);
     reseedAids();
@@ -291,7 +336,9 @@ export async function loadProject(ed: EditorCtx, id: string) {
     force();
     fitZoom(true);
     ed.rebuildThumbs(); // bumps the thumb generation → stale in-flight renders die
-    setStatus(`Opened “${p.name}”.`);
+    setStatus(away
+      ? `Opened “${p.name}”. ${away} page image${away > 1 ? "s are" : " is"} on the computer ${away > 1 ? "they were" : "it was"} imported on — ${away > 1 ? "those frames are" : "that frame is"} blank here.`
+      : `Opened “${p.name}”.`);
     /* the opened book's big page scans live in the LOCAL art store (too
        large to upload). The page-change effect pulls them in, but opening
        lands on page 1 — and when page 1 was already showing, no change
@@ -355,7 +402,8 @@ async function storeInlineAssets(ed: EditorCtx, assets: Assets) {
    is repointed; the same picture (same bytes count) is left as it is. */
 async function freeArtId(ed: EditorCtx, id: string, blob: Blob, assets: Assets): Promise<string> {
   let have: Blob | null = null;
-  try { have = await getArt(id); } catch { /* no store */ }
+  /* RAW: a picture that is not this book's still occupies the id */
+  try { have = await getArtRaw(id); } catch { /* no store */ }
   if (!have || have.size === blob.size) return id;
   const nid = nextAid(ed);
   const d = ed.docRef.current;
@@ -470,6 +518,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
       if (d?.app !== "comiclettering" || !Array.isArray(d.pages) || d.pages.length === 0) throw new Error("not a ComicLettering project");
       if ((d as { version?: number }).version !== 2) throw new Error("this file is from an old version");
       docEpoch++;
+      setArtRecord(null);        // a different document: no library record of local art
       docRef.current = normalizeDoc(d);
       releaseAllArt();   // see loadProject — the store is shared, never cleared here
       reseedIds(d);
@@ -501,6 +550,7 @@ export async function importJSON(ed: EditorCtx, f: File) {
       if (d?.app !== "comiclettering" || !Array.isArray(d.pages) || d.pages.length === 0) throw new Error("not a ComicLettering project");
       if ((d as { version?: number }).version !== 2) throw new Error("this file is from an old version");
       docEpoch++;
+      setArtRecord(null);        // a different document: no library record of local art
       docRef.current = normalizeDoc(d);
       releaseAllArt();
       reseedIds(d);

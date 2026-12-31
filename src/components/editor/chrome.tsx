@@ -72,6 +72,13 @@ export const STAGE_MY = 26;
    So: while the field has focus you are editing text, not a number. Values
    are pushed through live once they are legal on their own, and what you
    leave behind is clamped on blur or Enter. Escape puts it back. */
+/* how to put the document AS IT STANDS into history — registered by the
+   Editor. A field that has pushed a live value and then loses its subject
+   (another element picked, the panel closed) has no value left to commit,
+   only a document that already holds one. */
+let flushLive: (() => void) | null = null;
+export function setNumFieldFlush(fn: (() => void) | null) { flushLive = fn; }
+
 export function NumField({ value, min, max, step, disabled, width, title, className, onCommit, onLive }: {
   value: number; min: number; max: number; step?: number;
   disabled?: boolean; width?: number; title?: string; className?: string;
@@ -87,18 +94,37 @@ export function NumField({ value, min, max, step, disabled, width, title, classN
      (the canvas swallows the focus change), so a draft typed for the LAST
      selection stayed on screen over the new one's value. A value change
      that is not the one being typed means the subject changed: show it. */
+  /* the value when the field took focus (what Escape goes back to), and
+     whether a live value is sitting in the document without a history entry */
+  const startRef = useRef(value);
+  const dirtyRef = useRef(false);
+  const flush = () => { if (dirtyRef.current) { dirtyRef.current = false; flushLive?.(); } };
   useEffect(() => {
-    if (draft !== null && parse(draft) !== value) setDraft(null);
+    if (draft !== null && parse(draft) !== value) {
+      /* …and the value typed for the last subject is already applied to
+         it: give it its undo step now. It used to stay in the document
+         with none — Undo then skipped it, or took it away along with
+         whatever was done next. */
+      flush();
+      setDraft(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  /* the same when the field goes away mid-edit (no blur fires then) */
+  useEffect(() => () => flush(), []);   // eslint-disable-line react-hooks/exhaustive-deps
   /* Escape: the blur it triggers must not settle the draft — put the
      original value back (undoing any live preview) instead */
   const cancelRef = useRef(false);
+  /* Enter settles and then blurs: the blur must not settle a second time
+     (two identical undo steps for one edit) */
+  const doneRef = useRef(false);
 
   const settle = (raw: string | null) => {
     if (cancelRef.current) { cancelRef.current = false; setDraft(null); return; }
+    if (doneRef.current) { doneRef.current = false; return; }
     const n = parse(raw ?? "");
-    if (!isNaN(n)) onCommit(clamp(n, min, max));
+    if (!isNaN(n)) { dirtyRef.current = false; onCommit(clamp(n, min, max)); }
+    else flush();   // the field was cleared after a live value went through
     setDraft(null);
   };
 
@@ -107,7 +133,7 @@ export function NumField({ value, min, max, step, disabled, width, title, classN
       type="number" min={min} max={max} step={step} disabled={disabled} title={title} className={className}
       style={width != null ? { width } : className ? undefined : { width: 56 }}
       value={draft ?? String(value)}
-      onFocus={(e) => { setDraft(String(value)); e.currentTarget.select(); }}
+      onFocus={(e) => { startRef.current = value; setDraft(String(value)); e.currentTarget.select(); }}
       onChange={(e) => {
         const t = e.target.value;
         setDraft(t);
@@ -116,12 +142,22 @@ export function NumField({ value, min, max, step, disabled, width, title, classN
            clamped — the clamp-per-keystroke version made 1200, 24 and every
            negative angle physically untypeable */
         const n = parse(t);
-        if (t !== "" && !isNaN(n) && n >= min && n <= max) (onLive ?? onCommit)(n);
+        if (t !== "" && !isNaN(n) && n >= min && n <= max) {
+          if (onLive) { onLive(n); dirtyRef.current = true; } else onCommit(n);
+        }
       }}
       onBlur={() => settle(draft)}
       onKeyDown={(e) => {
-        if (e.key === "Enter") { settle(draft); e.currentTarget.blur(); }
-        else if (e.key === "Escape") { cancelRef.current = true; if (onLive) onLive(value); setDraft(null); e.currentTarget.blur(); }
+        if (e.key === "Enter") { settle(draft); doneRef.current = true; e.currentTarget.blur(); doneRef.current = false; }
+        else if (e.key === "Escape") {
+          /* back to the value the field STARTED with — `value` is already
+             the live one, so "restoring" it kept the typed number, applied
+             and never committed */
+          cancelRef.current = true;
+          if (onLive) { if (dirtyRef.current) onLive(startRef.current); } else if (value !== startRef.current) onCommit(startRef.current);
+          dirtyRef.current = false;
+          setDraft(null); e.currentTarget.blur(); cancelRef.current = false;
+        }
         e.stopPropagation();
       }}
     />

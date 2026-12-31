@@ -37,7 +37,7 @@ import { useFontsStamps } from "./editor/useFontsStamps";
 import { useSketchDraw } from "./editor/useSketchDraw";
 import { PenPt, ShapeBox, ShapeKind, usePenPanel } from "./editor/usePenPanel";
 import { ShellProps, renderAddPageDialog, renderCanvasArea, renderHiddenInputs, renderPagesPanel } from "./editor/editorShell";
-import { PageSetupDialog } from "./editor/chrome";
+import { PageSetupDialog, setNumFieldFlush } from "./editor/chrome";
 import { CollabState, EditorCtx, ExportProgress } from "./editor/ctx";
 import { renderCommentComposer, renderTeamDialog } from "./editor/collab";
 import {
@@ -507,7 +507,8 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
      renderer; it needs the live book and art map */
   useEffect(() => {
     setEyedropSource({ pages: () => docRef.current?.pages ?? [], assets: () => assetsRef.current });
-    return () => setEyedropSource(null);
+    setNumFieldFlush(() => commitRef.current?.());
+    return () => { setEyedropSource(null); setNumFieldFlush(null); };
   }, []);
 
   /* one debounce timer PER PAGE: a single shared timer meant that editing
@@ -1401,7 +1402,7 @@ export default function Editor({ demo = false }: { demo?: boolean }) {
           {tab === "proof" && renderProofTab(ed)}
         </aside>}
       </div>
-      {!winHide.tray && renderTray(ed)}
+      {renderTray(ed)}
       {renderContextMenu(ed)}
       {renderTailAsk(ed)}
       {renderTextAsk(ed)}

@@ -20,14 +20,100 @@ import { SFX_STAMPS } from "@/lib/sfxStamps";
 import type { TuckMode } from "./tuck";
 
 
-export function renderTray(ed: EditorCtx) {
-  const {
-    drawMode, setDrawMode, setStatus, stampOpen, setStampOpen, pendingLockRef, commit, setSelId, customStamps, fileStampRef, status,
-    stampQuery, setStampQuery,
-  } = ed;
+/* The Stamps picker. It hangs off the tray's Stamps button — and floats on
+   its own when the tray is hidden, because Insert → Stamps… still opens it
+   (it used to be rendered inside the tray: with the tray hidden the menu
+   entry did nothing at all). */
+function stampPopup(ed: EditorCtx, floating: boolean) {
+  const { setStampOpen, pendingLockRef, commit, setSelId, customStamps, fileStampRef, stampQuery, setStampQuery } = ed;
   const page = ed.page!;
   const q = stampQuery.trim().toLowerCase();
   const sfxMatches = q ? SFX_STAMPS.filter((st) => st.l.toLowerCase().includes(q)) : SFX_STAMPS;
+  return (<>
+        <div className="ctxBackdrop" style={{ zIndex: 119 }} onClick={() => setStampOpen(false)} />
+        <div className={floating ? "stampPop floating" : "stampPop"}>
+          <div className="stampWords">
+            {WORD_STAMPS.map(([word, styleName, tilt]) => {
+              const st = LETTER_STYLES.find((s) => s.name === styleName) || LETTER_STYLES[0];
+              return (
+                <button key={word} title={word} onClick={() => {
+                  const p = page!;
+                  const w = Math.round(p.w * 0.34), h = Math.round(p.w * 0.14);
+                  const at = spawnAt(ed, w, h);
+                  const el = makeText(at.x, at.y, w, h, true);
+                  el.text = word;
+                  el.rot = tilt;
+                  el.ts = applyLetterStyle({ ...el.ts, size: Math.round(p.w * 0.075) }, st);
+                  el.ts.outlineW = Math.round(el.ts.size * st.outlineF);
+                  p.els.push(el);
+                  pendingLockRef.current.add(el.id);
+                  commit();
+                  setSelId(el.id);
+                  setStampOpen(false);
+                }}>
+                  <span style={{ ...letterStyleCss(st, 15), transform: `rotate(${tilt}deg)`, display: "inline-block" }}>{word}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="stampSearch">
+            <input value={stampQuery} placeholder={`Search ${SFX_STAMPS.length} sound effects…`}
+              onChange={(e) => setStampQuery(e.target.value)} />
+            {stampQuery && <button onClick={() => setStampQuery("")} title="Clear">✕</button>}
+          </div>
+          <div className="stampSfx">
+            {sfxMatches.length === 0 && <p className="stampNone">No sound effect matches “{stampQuery}”.</p>}
+            {sfxMatches.map((st) => (
+              <button key={st.s} title={st.l} className="sfxStamp"
+                onClick={() => insertSfxStamp(ed, st.s, st.l)}>
+                <img src={`/stamps/${st.s}.png`} alt={st.l} loading="lazy" />
+              </button>
+            ))}
+          </div>
+          <div className="stampCustom">
+            {customStamps.map((s) => (
+              <span key={s.id} className="stampThumb">
+                <button style={{ backgroundImage: `url(${s.url})` }} title="Place stamp"
+                  onClick={() => insertCustomStamp(ed, s.url)} />
+                <i className="stampDel" role="button" tabIndex={0} aria-label="Remove this stamp from your library" title="Remove from library"
+                  onClick={() => removeCustomStamp(ed, s.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); removeCustomStamp(ed, s.id); } }}>✕</i>
+              </span>
+            ))}
+            <button className="stampImport" onClick={() => fileStampRef.current?.click()}>＋ Import stamps…</button>
+          </div>
+          <div className="stampEmoji">
+            {STAMPS.map((s) => (
+              <button key={s} onClick={() => {
+                const p = page!;
+                const size = Math.round(p.w * 0.16);
+                const at = spawnAt(ed, size, size);
+                const el = makeText(at.x, at.y, size, size, true);
+                el.text = s;
+                el.ts = { ...el.ts, size: Math.round(size * 0.7), outlineW: 0, shadow: false, caps: false };
+                p.els.push(el);
+                pendingLockRef.current.add(el.id);
+                commit();
+                setSelId(el.id);
+                setStampOpen(false);
+              }}>{s}</button>
+            ))}
+          </div>
+        </div>
+  </>);
+}
+
+export function renderTray(ed: EditorCtx) {
+  const { drawMode, setDrawMode, setStatus, stampOpen, setStampOpen, status } = ed;
+  if (ed.winHide.tray) {
+    /* Tray hidden: the status line stays — it carries every tool's hints
+       and every "nothing happened because…" message — as a slim strip
+       that is only there while there is something to say. */
+    return (<>
+      {status && <footer className="tray trayMin"><div className="statusbar">{status}</div></footer>}
+      {stampOpen && stampPopup(ed, true)}
+    </>);
+  }
   return (
   <footer className="tray">
     <TrayBtn onClick={() => addFromTray(ed, "text")} label="Text">
@@ -115,78 +201,7 @@ export function renderTray(ed: EditorCtx) {
       <TrayBtn onClick={() => setStampOpen((s) => !s)} label="Stamps">
         <svg viewBox="0 0 40 30"><text x="20" y="23" textAnchor="middle" fontSize="20">💥</text></svg>
       </TrayBtn>
-      {stampOpen && (<>
-        <div className="ctxBackdrop" style={{ zIndex: 119 }} onClick={() => setStampOpen(false)} />
-        <div className="stampPop">
-          <div className="stampWords">
-            {WORD_STAMPS.map(([word, styleName, tilt]) => {
-              const st = LETTER_STYLES.find((s) => s.name === styleName) || LETTER_STYLES[0];
-              return (
-                <button key={word} title={word} onClick={() => {
-                  const p = page!;
-                  const w = Math.round(p.w * 0.34), h = Math.round(p.w * 0.14);
-                  const at = spawnAt(ed, w, h);
-                  const el = makeText(at.x, at.y, w, h, true);
-                  el.text = word;
-                  el.rot = tilt;
-                  el.ts = applyLetterStyle({ ...el.ts, size: Math.round(p.w * 0.075) }, st);
-                  el.ts.outlineW = Math.round(el.ts.size * st.outlineF);
-                  p.els.push(el);
-                  pendingLockRef.current.add(el.id);
-                  commit();
-                  setSelId(el.id);
-                  setStampOpen(false);
-                }}>
-                  <span style={{ ...letterStyleCss(st, 15), transform: `rotate(${tilt}deg)`, display: "inline-block" }}>{word}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="stampSearch">
-            <input value={stampQuery} placeholder={`Search ${SFX_STAMPS.length} sound effects…`}
-              onChange={(e) => setStampQuery(e.target.value)} />
-            {stampQuery && <button onClick={() => setStampQuery("")} title="Clear">✕</button>}
-          </div>
-          <div className="stampSfx">
-            {sfxMatches.length === 0 && <p className="stampNone">No sound effect matches “{stampQuery}”.</p>}
-            {sfxMatches.map((st) => (
-              <button key={st.s} title={st.l} className="sfxStamp"
-                onClick={() => insertSfxStamp(ed, st.s, st.l)}>
-                <img src={`/stamps/${st.s}.png`} alt={st.l} loading="lazy" />
-              </button>
-            ))}
-          </div>
-          <div className="stampCustom">
-            {customStamps.map((s) => (
-              <span key={s.id} className="stampThumb">
-                <button style={{ backgroundImage: `url(${s.url})` }} title="Place stamp"
-                  onClick={() => insertCustomStamp(ed, s.url)} />
-                <i className="stampDel" role="button" tabIndex={0} aria-label="Remove this stamp from your library" title="Remove from library"
-                  onClick={() => removeCustomStamp(ed, s.id)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); removeCustomStamp(ed, s.id); } }}>✕</i>
-              </span>
-            ))}
-            <button className="stampImport" onClick={() => fileStampRef.current?.click()}>＋ Import stamps…</button>
-          </div>
-          <div className="stampEmoji">
-            {STAMPS.map((s) => (
-              <button key={s} onClick={() => {
-                const p = page!;
-                const size = Math.round(p.w * 0.16);
-                const at = spawnAt(ed, size, size);
-                const el = makeText(at.x, at.y, size, size, true);
-                el.text = s;
-                el.ts = { ...el.ts, size: Math.round(size * 0.7), outlineW: 0, shadow: false, caps: false };
-                p.els.push(el);
-                pendingLockRef.current.add(el.id);
-                commit();
-                setSelId(el.id);
-                setStampOpen(false);
-              }}>{s}</button>
-            ))}
-          </div>
-        </div>
-      </>)}
+      {stampOpen && stampPopup(ed, false)}
     </div>
     <TrayBtn onClick={() => addFromTray(ed, "panel")} label="Panel">
       <svg viewBox="0 0 40 30"><rect x="3" y="3" width="34" height="24" fill="#fff" stroke="#222" strokeWidth="3" /></svg>
