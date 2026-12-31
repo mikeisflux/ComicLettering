@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyWebhook } from "@/lib/paypal";
 import { readText } from "@/lib/requestGuard";
+import { handleMoneyBack, paidPeriodRevoked } from "@/lib/refunds";
 
 /* PayPal webhook: keeps subscription status in sync (cancellations,
-   suspensions, payment failures). Configure the webhook in the PayPal
-   dashboard pointing at /api/paypal/webhook and store its ID in
-   Admin → Settings for signature verification. */
+   suspensions, payment failures) and takes back what a refunded, reversed
+   or disputed payment bought (see lib/refunds). Configure the webhook in
+   the PayPal dashboard pointing at /api/paypal/webhook and store its ID in
+   Admin → Settings for signature verification. Events it acts on:
+     BILLING.SUBSCRIPTION.ACTIVATED / RE-ACTIVATED / CANCELLED / SUSPENDED / EXPIRED
+     PAYMENT.SALE.COMPLETED / DENIED / REFUNDED / REVERSED
+     PAYMENT.CAPTURE.REFUNDED / REVERSED
+     CUSTOMER.DISPUTE.CREATED / RESOLVED */
 export async function POST(req: Request) {
   let raw: string;
   try { raw = await readText(req, 1_000_000); } catch { return NextResponse.json({ error: "body too large" }, { status: 413 }); }
@@ -55,7 +61,12 @@ export async function POST(req: Request) {
             if (end.getTime() > Date.now()) paidThrough = end.getTime();
           }
         }
-        const until = status === "cancelled" && Number.isFinite(paidThrough) ? { subUntil: new Date(paidThrough) }
+        /* …unless that last payment went back to the buyer: the refund
+           ended the period, and this cancellation (which the refund itself
+           triggers) must not re-open it */
+        const refunded = status === "cancelled" && await paidPeriodRevoked(subId);
+        const until = refunded ? { subUntil: new Date() }
+          : status === "cancelled" && Number.isFinite(paidThrough) ? { subUntil: new Date(paidThrough) }
           : status === "active" ? { subUntil: null } : {};
         await prisma.user.updateMany({
           where: { subId, ...timeGuard },
@@ -79,6 +90,9 @@ export async function POST(req: Request) {
         where: { subId: event.resource.billing_agreement_id, ...timeGuard },
         data: { subStatus: "suspended", subUpdatedAt: eventTime },
       });
+    }
+    if (/^(PAYMENT\.(SALE|CAPTURE)\.(COMPLETED|REFUNDED|REVERSED)|CUSTOMER\.DISPUTE\.(CREATED|RESOLVED))$/.test(type) && event.resource) {
+      await handleMoneyBack(type, event.resource, eventTime);
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

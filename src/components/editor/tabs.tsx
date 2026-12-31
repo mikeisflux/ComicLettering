@@ -7,6 +7,7 @@ import { loadImage } from "@/lib/exportPng";
 import { elLabel } from "./textHelpers";
 import { EditorCtx } from "./ctx";
 import { askText } from "./askText";
+import { Invitations } from "./collab";
 import { spawnAt } from "./viewSpot";
 import {
   addFromTray, applyProofFix, assignImageToPanel, deleteProject, deleteSel,
@@ -553,6 +554,7 @@ export function renderLibraryTab(ed: EditorCtx) {
       </div>
       {current && <div className="tips">Current: <b>{current.name}</b></div>}
       {dbError && <div className="tips error">{dbError}<br />Run <code>npm run setup</code> to create the database.</div>}
+      {!ed.demo && <Invitations onChange={() => refreshProjects(ed)} setStatus={setStatus} />}
       <div className="projList">
         {(projects || []).map((p) => (
           <div key={p.id} className={"projRow" + (current?.id === p.id ? " on" : "")}>

@@ -368,8 +368,12 @@ function Payments() {
         <code> PAYPAL_MODE</code> (sandbox/live) in Settings. 2) Click the button below to
         create the product and the $160/year billing plan (plus the retired $20/month plan,
         kept only for existing subscribers — no trials) in your PayPal account automatically. 3) In the PayPal dashboard add a webhook pointing at
-        <code> /api/paypal/webhook</code> (subscribe to Billing subscription events) and save
-        its ID as <code>PAYPAL_WEBHOOK_ID</code>.
+        <code> /api/paypal/webhook</code> and save its ID as <code>PAYPAL_WEBHOOK_ID</code>.
+        Subscribe it to <b>all events</b>, or at least to: every <i>Billing subscription</i> event;
+        <i>Payment sale</i> completed, denied, refunded and reversed; <i>Payment capture</i> refunded
+        and reversed; <i>Customer dispute</i> created and resolved. The payment and dispute events are
+        what take access away when a payment is refunded in full or charged back — without them a
+        refunded account keeps what it bought.
       </p>
       <button className="admBtn primary" disabled={busy} onClick={async () => {
         setBusy(true); setNote("");

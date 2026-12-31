@@ -53,10 +53,10 @@ export async function POST(req: Request) {
      update leaves the order unclaimed for a retry */
   await prisma.$transaction(async (tx) => {
     if (row) {
-      const claimed = await tx.passOrder.updateMany({ where: { id: orderId, capturedAt: null }, data: { capturedAt: new Date() } });
+      const claimed = await tx.passOrder.updateMany({ where: { id: orderId, capturedAt: null }, data: { capturedAt: new Date(), captureId: cap.captureId || null } });
       if (claimed.count === 0) return;          // a concurrent request applied it
     } else {
-      await tx.passOrder.create({ data: { id: orderId, userId: user.id, tier, capturedAt: new Date() } });
+      await tx.passOrder.create({ data: { id: orderId, userId: user.id, tier, capturedAt: new Date(), captureId: cap.captureId || null } });
     }
     if (pass.months === null) {
       /* lifetime */
@@ -74,7 +74,11 @@ export async function POST(req: Request) {
     const base = cur?.subUntil && cur.subUntil.getTime() > Date.now()
       && (cur.subStatus === "active" || cur.subStatus === "cancelled")
       ? new Date(cur.subUntil) : new Date();
+    const from = base.getTime();
     base.setMonth(base.getMonth() + pass.months);
+    /* what a refund takes back — months do not subtract cleanly (the 31st
+       plus six months is the 1st, and six months before that is not the 31st) */
+    await tx.passOrder.update({ where: { id: orderId }, data: { addedMs: base.getTime() - from } });
     await tx.user.update({
       where: { id: user.id },
       /* a lapsed PayPal subscription id is dropped: left in place, the

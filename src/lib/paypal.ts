@@ -187,6 +187,8 @@ export async function createPassOrder(tier: keyof typeof PASSES, userId: string)
 export async function capturePassOrder(orderId: string): Promise<
   {
     ok: true; tier: string; userId: string | null; amount: string;
+    /* the payment itself — kept so a refund or dispute can find the order */
+    captureId: string;
     /* what was actually paid, for the caller to check against the pass */
     currency: string; captureStatus: string;
     /* true when THIS call captured the order; false when it had already
@@ -213,7 +215,33 @@ export async function capturePassOrder(orderId: string): Promise<
   const cap = ((unit.payments || {}).captures || [])[0] || {};
   const [tier, userId] = String(unit.custom_id || cap.custom_id || "").split(":");
   return {
-    ok: true, tier, userId: userId || null, amount: String(cap.amount?.value ?? ""),
+    ok: true, tier, userId: userId || null, amount: String(cap.amount?.value ?? ""), captureId: String(cap.id ?? ""),
     currency: String(cap.amount?.currency_code ?? ""), captureStatus: String(cap.status ?? ""), fresh,
   };
+}
+
+/* A pass payment, read back: is it refunded in full, and whose is it. */
+export async function getCapture(id: string): Promise<{ status: string; customId: string; orderId: string } | null> {
+  try {
+    const res = await pp(`/v2/payments/captures/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    const d = await res.json();
+    return {
+      status: String(d.status ?? ""), customId: String(d.custom_id ?? ""),
+      orderId: String(d.supplementary_data?.related_ids?.order_id ?? ""),
+    };
+  } catch { return null; }
+}
+
+/* A subscription payment, read back (subscription payments are "sales"). */
+export async function getSale(id: string): Promise<{ state: string; subId: string; amount: string; createTime: string } | null> {
+  try {
+    const res = await pp(`/v1/payments/sale/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    const d = await res.json();
+    return {
+      state: String(d.state ?? ""), subId: String(d.billing_agreement_id ?? ""),
+      amount: String(d.amount?.total ?? ""), createTime: String(d.create_time ?? ""),
+    };
+  } catch { return null; }
 }

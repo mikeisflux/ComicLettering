@@ -28,6 +28,8 @@ export interface CollabState {
   me: string;
   owner: { name: string; email: string } | null;
   shares: { id: string; role: string; name: string; email: string }[];
+  /* invitations not accepted yet (the owner's view only) */
+  invites?: { id: string; email: string; role: string }[];
   comments: CollabComment[];
   reviews: CollabReview[];
 }

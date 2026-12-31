@@ -50,8 +50,26 @@ model PassOrder {
   tier       String
   createdAt  DateTime  @default(now())
   capturedAt DateTime?
+  captureId  String?   // PayPal capture id — how a refund or dispute finds the order
+  addedMs    Float?    // exactly how much time the pass added, so a refund takes exactly that back
+  revokedAt  DateTime? // refunded or charged back: what the pass granted was taken away
+  revokeRef  String?   // "refund:<id>", or the dispute id (a dispute won gives the pass back)
 
   @@index([userId])
+  @@index([captureId])
+}
+
+// One row per subscription payment PayPal reports, so a refund, reversal or
+// dispute of that payment can be traced back to the subscription it paid for.
+model SubPayment {
+  id        String    @id // PayPal sale (transaction) id
+  subId     String    // PayPal subscription id
+  amount    String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+  revokeRef String?
+
+  @@index([subId])
 }
 
 // Per-account custom assets: imported fonts and stamps.
@@ -77,10 +95,27 @@ model Project {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   shares    ProjectShare[]
+  invites   ProjectInvite[]
   comments  PageComment[]
   reviews   ReviewPass[]
 
   @@index([userId])
+}
+
+// An invitation to a book, by email address. It becomes a ProjectShare only
+// when the person signed in with that address accepts it — so inviting an
+// address tells the owner nothing about whether it has an account, and
+// nobody has a stranger's book put in their library without asking.
+model ProjectInvite {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  email     String   // lower-cased
+  role      String   // letterer | editor
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, email])
+  @@index([email])
 }
 
 // Collaboration: a book shared with another account.

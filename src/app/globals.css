@@ -592,6 +592,10 @@ input[type="range"] { width: 110px; }
   background: #fff; border: 1px solid var(--edge2); border-radius: 5px; padding: 5px;
 }
 .projRow.on { border-color: var(--sel); }
+/* invitations to other people's books, above the library list */
+.invites { margin-bottom: 8px; }
+.invites .projRow { border-style: dashed; }
+.invites .projName small { white-space: normal; }
 .projRow img, .projRow .noThumb { width: 40px; height: 54px; object-fit: cover; border-radius: 3px; background: #eee; }
 .projName { flex: 1; min-width: 0; }
 .projName div { font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

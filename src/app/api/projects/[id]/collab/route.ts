@@ -15,13 +15,17 @@ export async function GET(_req: Request, { params }: Params) {
   const { id } = await params;
   const role = await projectRole(id, user.id);
   if (!role) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const [project, shares, comments, reviews] = await Promise.all([
+  const [project, shares, invites, comments, reviews] = await Promise.all([
     prisma.project.findUnique({ where: { id }, select: { name: true, user: { select: { name: true, email: true } } } }),
     prisma.projectShare.findMany({
       where: { projectId: id },
       select: { id: true, role: true, user: { select: { name: true, email: true } } },
       orderBy: { createdAt: "asc" },
     }),
+    /* invitations nobody has accepted yet — the owner's own list */
+    role === "owner"
+      ? prisma.projectInvite.findMany({ where: { projectId: id }, select: { id: true, email: true, role: true }, orderBy: { createdAt: "asc" } })
+      : Promise.resolve([]),
     prisma.pageComment.findMany({
       where: { projectId: id },
       select: {
@@ -41,6 +45,7 @@ export async function GET(_req: Request, { params }: Params) {
     me: user.id,
     owner: project?.user ? { name: project.user.name, email: project.user.email } : null,
     shares: shares.map((s) => ({ id: s.id, role: s.role, name: s.user.name, email: s.user.email })),
+    invites,
     comments,
     reviews,
   });
@@ -62,17 +67,35 @@ export async function POST(req: Request, { params }: Params) {
       if (role !== "owner") return NextResponse.json({ error: "Only the owner can share the book." }, { status: 403 });
       const email = String(body.email || "").trim().toLowerCase();
       const shareRole = body.role === "editor" ? "editor" : "letterer";
-      if (!email) return NextResponse.json({ error: "An email is required." }, { status: 400 });
-      const invitee = await prisma.user.findUnique({ where: { email } });
-      /* the same answer whether or not the address has an account — this
-         endpoint must not double as an email lookup */
-      if (!invitee) return NextResponse.json({ error: "Could not share with that address. Ask them to sign up with it first, then try again." }, { status: 404 });
-      if (invitee.id === user.id) return NextResponse.json({ error: "That is your own account." }, { status: 400 });
-      await prisma.projectShare.upsert({
-        where: { projectId_userId: { projectId: id, userId: invitee.id } },
-        create: { projectId: id, userId: invitee.id, role: shareRole },
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        return NextResponse.json({ error: "That does not look like an email address." }, { status: 400 });
+      }
+      if (email === user.email.toLowerCase()) return NextResponse.json({ error: "That is your own account." }, { status: 400 });
+      /* someone already ON the team: the owner knows them, change the role */
+      const member = await prisma.projectShare.findFirst({ where: { projectId: id, user: { email } }, select: { id: true } });
+      if (member) {
+        await prisma.projectShare.update({ where: { id: member.id }, data: { role: shareRole } });
+        return NextResponse.json({ ok: true, member: true });
+      }
+      /* anyone else gets an INVITATION, whether or not the address has an
+         account: it waits for whoever signs in with that address, and
+         becomes a share only when they accept. This used to answer "ask
+         them to sign up first" for an unknown address and share on the
+         spot for a known one — which made it a way to test any address
+         for an account, and put books in people's libraries unasked. */
+      const pending = await prisma.projectInvite.count({ where: { projectId: id } });
+      const again = await prisma.projectInvite.findUnique({ where: { projectId_email: { projectId: id, email } }, select: { id: true } });
+      if (!again && pending >= 25) return NextResponse.json({ error: "This book already has 25 open invitations — cancel one first." }, { status: 400 });
+      await prisma.projectInvite.upsert({
+        where: { projectId_email: { projectId: id, email } },
+        create: { projectId: id, email, role: shareRole },
         update: { role: shareRole },
       });
+      return NextResponse.json({ ok: true, invited: true });
+    }
+    if (op === "uninvite") {
+      if (role !== "owner") return NextResponse.json({ error: "Only the owner can manage the team." }, { status: 403 });
+      await prisma.projectInvite.deleteMany({ where: { id: String(body.inviteId || ""), projectId: id } });
       return NextResponse.json({ ok: true });
     }
     if (op === "unshare") {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 /* Collaboration UI: the Team dialog (sharing, review passes, the comment
    list), the pinned comment markers on the pages, and the note composer.
    Pins render on BOTH canvases — the single page and each spread half. */
@@ -8,7 +8,7 @@ import { askText } from "./askText";
 
 export async function collabOp(
   projectId: string, payload: Record<string, unknown>,
-): Promise<{ ok?: boolean; error?: string }> {
+): Promise<{ ok?: boolean; error?: string; invited?: boolean }> {
   try {
     const r = await fetch(`/api/projects/${projectId}/collab`, {
       method: "POST",
@@ -253,7 +253,9 @@ function ShareSection({ ed, c, projectId }: { ed: EditorCtx; c: CollabState; pro
   const [role, setRole] = useState("letterer");
   const act = async (payload: Record<string, unknown>) => {
     const r = await collabOp(projectId, payload);
-    ed.setStatus(r.error ? r.error : "Team updated.");
+    ed.setStatus(r.error ? r.error
+      : r.invited ? "Invitation saved — no email is sent. It is waiting in their Library tab when they sign in with that address."
+      : "Team updated.");
     ed.reloadCollab();
   };
   return (
@@ -268,11 +270,57 @@ function ShareSection({ ed, c, projectId }: { ed: EditorCtx; c: CollabState; pro
         </select>
         <button disabled={!email.trim()} onClick={() => { if (email.trim()) { act({ op: "share", email, role }); setEmail(""); } }}>Invite</button>
       </div>
-      {!c.shares.length && <div className="tips">Only you can see this book.</div>}
+      {!c.shares.length && !(c.invites || []).length && <div className="tips">Only you can see this book.</div>}
       {c.shares.map((s) => (
         <div key={s.id} className="tips">
           <b>{s.name}</b> ({s.email}) — {s.role}
           {" "}<button onClick={() => act({ op: "unshare", shareId: s.id })}>Remove</button>
+        </div>
+      ))}
+      {(c.invites || []).map((v) => (
+        <div key={v.id} className="tips">
+          {v.email} — {v.role}, <i>invited, not accepted yet</i>
+          {" "}<button onClick={() => act({ op: "uninvite", inviteId: v.id })}>Cancel</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* Books other people have invited this account to — shown in the Library
+   tab. A book joins the library only when its invitation is accepted. */
+export function Invitations({ onChange, setStatus }: { onChange: () => void; setStatus: (s: string) => void }) {
+  const [list, setList] = useState<{ id: string; role: string; book: string; from: string }[]>([]);
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/invites");
+      const j = r.ok ? await r.json() : [];
+      setList(Array.isArray(j) ? j : []);
+    } catch { /* offline, or not signed in: nothing to show */ }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const answer = async (id: string, accept: boolean, book: string) => {
+    try {
+      const r = await fetch("/api/invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, accept }) });
+      const j = await r.json().catch(() => ({}));
+      setStatus(!r.ok ? (j.error || "Could not answer the invitation — try again.") : accept ? `“${book}” is in your library.` : "Invitation declined.");
+    } catch { setStatus("Network problem — try again."); }
+    await load();
+    if (accept) onChange();
+  };
+  if (!list.length) return null;
+  return (
+    <div className="invites">
+      {list.map((v) => (
+        <div key={v.id} className="projRow">
+          <div className="projName">
+            <div title={v.book}>{v.book}</div>
+            <small>{v.from} invited you as {v.role === "editor" ? "editor (reviews)" : "letterer (edits)"}</small>
+          </div>
+          <div className="projActs">
+            <button onClick={() => answer(v.id, true, v.book)}>Accept</button>
+            <button onClick={() => answer(v.id, false, v.book)}>Decline</button>
+          </div>
         </div>
       ))}
     </div>
